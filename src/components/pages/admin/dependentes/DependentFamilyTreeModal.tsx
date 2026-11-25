@@ -10,6 +10,7 @@ import { getAdminUserAction } from "@/server/actions/admin/users/detail";
 import { listDependentsByUserAdminAction } from "@/server/actions/admin/dependents/list";
 import { DependentDetailModal } from "./DependentDetailModal";
 import { DependentFamilyTreeView } from "./DependentFamilyTreeView";
+import { EditAdminDependentModal } from "./EditAdminDependentModal";
 
 export function DependentFamilyTreeModal({ dependent, returnFocus }: { dependent: AdminDependentItem; returnFocus?: HTMLElement }) {
     const { setContent, setClose, setOpen } = useModal();
@@ -17,6 +18,7 @@ export function DependentFamilyTreeModal({ dependent, returnFocus }: { dependent
     const closeButton = useRef<HTMLButtonElement>(null);
     const navigatingToRecord = useRef(false);
     const canReadOwnerProfile = hasPermission(permissions, "IDENTITY", "USER_READ");
+    const canEditDependent = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_UPDATE");
     const owner = useQuery({
         queryKey: ["admin", "users", "detail", dependent.userId, permissions],
         queryFn: () => getAdminUserAction(dependent.userId),
@@ -48,6 +50,11 @@ export function DependentFamilyTreeModal({ dependent, returnFocus }: { dependent
     const openDependentRecord = (item: AdminDependentItem) => {
         navigatingToRecord.current = true;
         setContent(<DependentDetailModal dependentId={item.id} userId={item.userId} initialOwnerName={item.ownerName} returnFocus={returnFocus} />);
+        setOpen();
+    };
+
+    const editDependent = (item: AdminDependentItem) => {
+        setContent(<EditAdminDependentModal dependent={item} />);
         setOpen();
     };
 
@@ -85,7 +92,7 @@ export function DependentFamilyTreeModal({ dependent, returnFocus }: { dependent
         <div data-modal-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
             {query.isLoading && <p role="status" className="rounded-xl bg-j-gray-100 p-4 text-sm text-j-gray-600">Carregando familiares...</p>}
             {query.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><p>Não foi possível carregar os familiares deste titular. {query.error instanceof Error ? query.error.message : "Tente novamente."}</p><Button className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? "Carregando..." : "Tentar novamente"}</Button></div>}
-            {!query.isLoading && !query.isError && <DependentFamilyTreeView ownerName={ownerName} ownerPhotoUrl={owner.data?.profilePhotoUrl} ownerId={dependent.userId} relatives={relatives} selectedDependentId={dependent.id} onOpenDependent={openDependentRecord} />}
+            {!query.isLoading && !query.isError && <DependentFamilyTreeView ownerName={ownerName} ownerPhotoUrl={owner.data?.profilePhotoUrl} ownerId={dependent.userId} relatives={relatives} selectedDependentId={dependent.id} canEdit={canEditDependent} onOpenDependent={openDependentRecord} onEditDependent={editDependent} />}
         </div>
 
         <footer className="shrink-0 border-t border-j-gray-200 bg-j-white px-4 py-3 sm:px-6">

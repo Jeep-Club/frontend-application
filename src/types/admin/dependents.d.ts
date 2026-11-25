@@ -55,6 +55,14 @@ interface AdminDependentItem {
   photoUrl?: string | null;
 }
 
+interface AdminDependentUpdateRequest {
+  name: string;
+  cpf: string;
+  birthDate: string;
+  relationshipType: DependentRelationshipType;
+  phoneNumber: string;
+}
+
 interface ListAdminDependentsResponse {
   content: AdminDependentItem[];
   number: number;

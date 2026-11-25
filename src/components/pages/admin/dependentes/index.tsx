@@ -11,6 +11,7 @@ import { Users,
     ShieldX,
     Trash2,
     User,
+    Pencil,
 } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
@@ -32,6 +33,7 @@ import { exportAdminDependentsAction } from "@/server/actions/admin/dependents/e
 import { DependentFamilyTreeModal } from "./DependentFamilyTreeModal";
 import { LifecycleAdminDependentModal } from "./LifecycleAdminDependentModal";
 import { DeleteAdminDependentModal } from "./DeleteAdminDependentModal";
+import { EditAdminDependentModal } from "./EditAdminDependentModal";
 import {
     ADMIN_DEPENDENT_RELATIONSHIP_FILTER_OPTIONS,
     ADMIN_DEPENDENT_STATUS_FILTER_OPTIONS,
@@ -51,6 +53,7 @@ export default function DependentManagement() {
     const permissions = useUserStore((state) => state.permissions);
 
     const canRead = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_READ");
+    const canEdit = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_UPDATE");
     const canActivate = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_ACTIVATE");
     const canDeactivate = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_DEACTIVATE");
     const canDelete = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_DELETE");
@@ -151,6 +154,11 @@ export default function DependentManagement() {
                 dependentName={dependent.name}
             />,
         );
+        setOpen();
+    };
+
+    const handleOpenEdit = (dependent: AdminDependentItem) => {
+        setContent(<EditAdminDependentModal dependent={dependent} />);
         setOpen();
     };
 
@@ -435,6 +443,19 @@ export default function DependentManagement() {
                                                                     Visualizar
                                                                 </span>
                                                             </button>
+
+                                                            {canEdit && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleOpenEdit(dependent)}
+                                                                    aria-label={`Editar ${dependent.name}`}
+                                                                    title="Editar"
+                                                                    className="flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-50 px-2 py-2 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100 record-action"
+                                                                >
+                                                                    <Pencil size={15} aria-hidden="true" />
+                                                                    <span className="hidden sm:inline">Editar</span>
+                                                                </button>
+                                                            )}
 
                                                             {canToggleStatus && (
                                                                 <button

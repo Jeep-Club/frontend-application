@@ -33,7 +33,9 @@ export const FamiliaDoTitular = {
         ownerId: 7,
         relatives,
         selectedDependentId: 12,
+        canEdit: true,
         onOpenDependent: fn(),
+        onEditDependent: fn(),
     },
 } satisfies Story;
 
@@ -43,6 +45,8 @@ export const FamiliaPequena = {
         ownerId: 7,
         relatives: [relatives[3]],
         selectedDependentId: 12,
+        canEdit: true,
         onOpenDependent: fn(),
+        onEditDependent: fn(),
     },
 } satisfies Story;
