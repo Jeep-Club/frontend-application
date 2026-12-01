@@ -84,6 +84,42 @@
     "evidenceStatus": "Inventário estático; exige execução E2E para comprovar cada resposta."
   },
   {
+    "id": "updateDependentAdmin",
+    "screen": "/admin/dependentes",
+    "action": "Editar dependente como administrador",
+    "source": "/src/server/actions/admin/dependents/update.ts",
+    "exportName": "updateDependentAdminAction",
+    "consumer": "/src/components/pages/admin/dependentes/EditAdminDependentModal.tsx",
+    "scenarios": [
+      {
+        "error": "Sem erro",
+        "response": "Salva os dados do dependente, fecha a edição e atualiza lista, árvore familiar e detalhes administrativos."
+      },
+      {
+        "error": "Dados inválidos",
+        "response": "Apresenta os erros de validação e não envia a atualização."
+      },
+      {
+        "error": "Sem permissão (403)",
+        "response": "Mantém o formulário aberto e apresenta o erro de permissão sem indicar sucesso."
+      },
+      {
+        "error": "Falha de rede",
+        "response": "Mantém os dados preenchidos e permite tentar salvar novamente."
+      },
+      {
+        "error": "Recurso não encontrado ou conflito (404/409)",
+        "response": "Apresenta o erro retornado e mantém o formulário sem alterar a listagem."
+      }
+    ],
+    "consumers": [
+      "/src/components/pages/admin/dependentes/index.tsx",
+      "/src/components/pages/admin/dependentes/DependentFamilyTreeModal.tsx",
+      "/src/components/pages/admin/dependentes/EditAdminDependentModal.tsx"
+    ],
+    "evidenceStatus": "Inventário estático; exige execução E2E para comprovar cada resposta."
+  },
+  {
     "id": "exportAdminDependents:CSV",
     "screen": "/admin/dependentes",
     "action": "Exportar dependente em CSV",

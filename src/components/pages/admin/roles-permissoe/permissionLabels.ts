@@ -188,6 +188,7 @@ const PERMISSION_NAME_LABELS: Record<string, string> = {
     TOOLS_TOOL_EXPORT: "Exportar ferramentas",
 
     DEPENDENTS_DEPENDENT_READ: "Consultar dependentes",
+    DEPENDENTS_DEPENDENT_UPDATE: "Editar dependentes",
     DEPENDENTS_DEPENDENT_ACTIVATE: "Ativar dependentes",
     DEPENDENTS_DEPENDENT_DEACTIVATE: "Desativar dependentes",
     DEPENDENTS_DEPENDENT_ARCHIVE: "Arquivar dependentes",
