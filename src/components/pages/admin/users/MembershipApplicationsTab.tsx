@@ -186,7 +186,7 @@ export function MembershipApplicationsTab() {
                             if (await confirmAction(`Gerar uma nova senha provisória para ${application.name}?`)) {
                                 generatePassword.mutate({ userId, name: application.name, phoneNumber: application.phoneNumber });
                             }
-                        }} className="mt-4 ml-2 gap-2 bg-green-100 text-green-800 hover:bg-green-200 hover:text-green-900"><MessageCircle size={16} /> Gerar senha para WhatsApp</Button>}
+                        }} className="mt-4 ml-2 gap-2 bg-green-100 text-green-800 hover:bg-green-200 hover:text-green-900"><MessageCircle size={16} /> {temporaryPassword?.userId === userId ? 'Regerar senha provisória' : 'Gerar senha provisória'}</Button>}
                     </article>
                 );
             })}

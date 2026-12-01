@@ -4,7 +4,7 @@
 
 Na aprovação por e-mail, o frontend valida `{ userId, activationLink }` na resposta de `POST /admin/membership-applications/{id}/approve/access-link`, conforme o DTO do backend. A action retorna somente `userId` ao componente; a URL de ativação não é exibida nem guardada no cache administrativo. A confirmação da interface representa o sucesso da operação e a solicitação de envio, sem comprovar aceite SMTP ou entrega na caixa de entrada.
 
-A listagem de solicitações não fornece `userId`. A interface usa o ID retornado pela aprovação somente durante a sessão atual da tela para ações de senha provisória; o reenvio do convite usa o ID da solicitação e continua disponível após recarregar.
+A listagem de solicitações não fornece `userId`. Após aprovar, a tela permite gerar e regenerar a senha provisória pelo endpoint `POST /authentication/admin/password-recovery/requests/users/{userId}/temporary-password`; cada geração solicita uma senha nova e devolve a credencial para exibição única e compartilhamento manual. O `userId` retornado pela aprovação fica apenas no estado da tela, então essa ação só fica disponível até a tela ser recarregada. Para regenerar depois do reload, o backend precisa fornecer o vínculo `membershipApplicationId → userId` na listagem ou uma operação de regeneração por ID da solicitação.
 
 O convite abre `/membership/activate?token=...`, separado da ativação de contas em `/account/activate` e da recuperação de senha. A página remove o token da barra de endereço e solicita `GET /membership-applications/activate?token=...`, sem cache. Somente 204 libera o formulário; a validação não consome o convite.
 
