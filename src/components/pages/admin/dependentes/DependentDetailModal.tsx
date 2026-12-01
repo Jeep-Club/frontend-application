@@ -7,6 +7,7 @@ import {
     AlertCircle,
     Camera,
     LoaderCircle,
+    Pencil,
     Trash2,
     User,
     Users,
@@ -19,6 +20,7 @@ import { useModal } from "@/providers/ModalProvider";
 import { useUserStore } from "@/stores/userStore";
 import { hasPermission } from "@/utils/permission/hasPermission";
 import { getDependentDetailAdminAction } from "@/server/actions/admin/dependents/detail";
+import { EditAdminDependentModal } from "./EditAdminDependentModal";
 import {
     removeDependentPhotoAdminAction,
     replaceDependentPhotoAdminAction,
@@ -58,7 +60,7 @@ export function DependentDetailModal({
     initialOwnerName,
     returnFocus,
 }: DependentDetailModalProps) {
-    const { setClose } = useModal();
+    const { setClose, setContent, setOpen } = useModal();
     const queryClient = useQueryClient();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const permissions = useUserStore((state) => state.permissions);
@@ -72,6 +74,7 @@ export function DependentDetailModal({
         "DEPENDENTS",
         "DEPENDENT_PHOTO_UPDATE",
     );
+    const canEditDependent = hasPermission(permissions, "DEPENDENTS", "DEPENDENT_UPDATE");
 
     const {
         data: dependent,
@@ -129,6 +132,12 @@ export function DependentDetailModal({
     const isPhotoBusy = uploadPhotoMutation.isPending || removePhotoMutation.isPending;
     const canModifyCurrentPhoto =
         canUpdatePhoto && dependent?.status === "ACTIVE";
+
+    const openEdit = () => {
+        if (!dependent) return;
+        setContent(<EditAdminDependentModal dependent={dependent} />);
+        setOpen();
+    };
 
     return (
         <div
@@ -262,6 +271,11 @@ export function DependentDetailModal({
                                             </button>
                                         )}
                                     </div>
+                                )}
+                                {canEditDependent && (
+                                    <button type="button" onClick={openEdit} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-j-blue-800 px-4 py-2 text-sm font-bold text-j-white transition-colors hover:bg-j-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-j-blue-800">
+                                        <Pencil size={15} aria-hidden="true" />Editar dados
+                                    </button>
                                 )}
                             </div>
                         </div>

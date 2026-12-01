@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { birthDateSchema } from "@/schemas/auth/user/birthDate";
+import { isValidCPF } from "@/utils/validate/validateCPF";
 
 const dependentMedicalProfileSchema: z.ZodType<DependentMedicalProfile> = z.object({
     bloodType: z.string().nullable(),
@@ -40,6 +42,14 @@ export const adminDependentRelationshipSchema = z.enum([
     'SIBLING',
     'SPOUSE',
 ]);
+
+export const adminDependentUpdateSchema: z.ZodType<AdminDependentUpdateRequest> = z.object({
+    name: z.string().trim().min(3, "Informe o nome completo.").max(150),
+    cpf: z.string().regex(/^\d{11}$/, "Informe um CPF válido.").refine(isValidCPF, "Informe um CPF válido."),
+    birthDate: birthDateSchema,
+    relationshipType: adminDependentRelationshipSchema,
+    phoneNumber: z.string().regex(/^\d{10,11}$/, "Informe um telefone com DDD."),
+});
 
 export const adminDependentStatusSchema = z.enum([
     'ACTIVE',
