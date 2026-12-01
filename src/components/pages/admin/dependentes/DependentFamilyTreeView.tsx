@@ -55,6 +55,42 @@ function FamilyMemberCard({
     </li>;
 }
 
+
+
+function FamilyMemberCard({
+    relative,
+    selected,
+    parent = false,
+    onOpenDependent,
+}: {
+    relative: AdminDependentItem;
+    selected: boolean;
+    parent?: boolean;
+    onOpenDependent: (dependent: AdminDependentItem) => void;
+}) {
+    const photoUrl = getAdminDependentPhotoUrl(relative);
+
+    return <li className={`min-w-0 rounded-2xl border p-3 shadow-xs ${parent ? "border-j-blue-300 bg-j-blue-50/70" : "border-j-gray-200 bg-j-white"} ${selected ? "ring-2 ring-j-blue-700/25" : ""}`}>
+        <div className="flex min-w-0 items-center gap-3">
+            {photoUrl ? <Avatar src={photoUrl} alt={`Foto de ${relative.name}`} className="h-14 w-14 shrink-0 rounded-xl bg-j-gray-100" /> : <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-j-blue-800 text-j-yellow-300"><UserRound size={22} /></span>}
+            <div className="min-w-0 flex-1">
+                <p className="break-words font-bold leading-tight text-j-blue-800">{relative.name}</p>
+                <p className="mt-1 text-sm text-j-gray-600">{DEPENDENT_RELATIONSHIP_LABEL[relative.relationshipType] ?? relative.relationshipType}</p>
+                <p className="mt-1 text-xs text-j-gray-500">Nasc.: {formatDependentBirthDate(relative.birthDate)}</p>
+            </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-j-gray-200/80 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${DEPENDENT_STATUS_BADGE_CLASS[relative.status]}`}>{DEPENDENT_STATUS_LABEL[relative.status]}</span>
+                {selected && <span className="rounded-full bg-j-blue-100 px-2.5 py-1 text-xs font-semibold text-j-blue-800">Selecionado</span>}
+            </div>
+            <button type="button" onClick={() => onOpenDependent(relative)} aria-label={`Abrir cadastro de ${relative.name}`} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-j-blue-800 transition-colors hover:bg-j-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-j-blue-800"><Eye size={15} aria-hidden="true" />Ver cadastro</button>
+        </div>
+    </li>;
+}
+
+
+
 export function DependentFamilyTreeView({
     ownerName,
     ownerPhotoUrl,
@@ -239,5 +275,6 @@ export function DependentFamilyTreeView({
         {relatives.length === 0 && <p className="relative z-10 rounded-xl border border-dashed border-j-gray-300 p-5 text-sm text-j-gray-600">Nenhum familiar encontrado para este titular.</p>}
 
         <p className="relative z-10 rounded-xl bg-j-gray-100 p-3 text-xs leading-relaxed text-j-gray-600">A posição dos cards usa o parentesco cadastrado em relação ao titular. O sistema não registra vínculos diretos entre dependentes nem diferencia pai de mãe, então não presume relações mais específicas do que as informadas no cadastro.</p>
+
     </div>;
 }
