@@ -36,7 +36,14 @@ test('cartão do evento mantém a altura do conteúdo com listas longas ao lado'
     const articleBox = await article.boundingBox();
     expect(cardBox).not.toBeNull();
     expect(articleBox).not.toBeNull();
-    expect(cardBox!.y + cardBox!.height - articleBox!.y - articleBox!.height).toBeLessThan(40);
+    const adminEvents = eventCard.getByRole('region', { name: 'Eventos administrativos' });
+    await expect(adminEvents.getByText('Rascunho · Aberto')).toBeVisible();
+    const adminBox = await adminEvents.boundingBox();
+    expect(adminBox).not.toBeNull();
+    expect(adminBox!.y).toBeGreaterThanOrEqual(articleBox!.y + articleBox!.height);
+    expect(adminBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
+    expect(adminBox!.x + adminBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+    expect(cardBox!.y + cardBox!.height - adminBox!.y - adminBox!.height).toBeLessThan(40);
     for (const title of ['Evento recente', 'Aviso 1', 'Serviço 1']) {
         const item = page.locator('article').filter({ has: page.getByRole('link', { name: title, exact: true }) });
         const text = await item.getByRole('heading', { name: title }).boundingBox();
