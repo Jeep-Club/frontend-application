@@ -4,10 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CalendarDays, Megaphone, Wrench } from 'lucide-react';
-import { usePathname, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import toast from 'react-hot-toast';
-import { ListPagination } from '@/components/common/table/ListPagination';
 import { feedDate, publicationReadError, publicationReadRetry } from '@/components/pages/feed/feedDisplay';
 import type { PublicationFeedItem } from '@/schemas/publications/feed';
 import { listPublicationFeedAction } from '@/server/actions/publications/feed';
@@ -16,8 +13,6 @@ import { useUserStore } from '@/stores/userStore';
 import { getMediaImageUrl } from '@/utils/media/imageUrl';
 import { hasPermission } from '@/utils/permission/hasPermission';
 import { publicationPlainText } from '@/utils/publications/content';
-import { parsePublicationPagination, PUBLICATION_PAGE_SIZES, updatePublicationPagination } from '@/utils/publications/pagination';
-import { publicationStatusOptions } from '@/utils/publications/statusFilters';
 import { PublicationActionMenu } from './PublicationActionMenu';
 
 const categories = [
@@ -52,12 +47,9 @@ function OverviewActions({ item, canAdmin }: { item: PublicationFeedItem; canAdm
 export function PublicationOverview() {
     const permissions = useUserStore(state => state.permissions);
     const canEvents = hasPermission(permissions, 'PUBLICATIONS', 'EVENT_READ_ADMIN');
-    const pathname = usePathname();
-    const searchParams = useSearchParams();
-    const pagination = parsePublicationPagination(searchParams);
     const feed = useQuery({
-        queryKey: ['publications', 'feed', 'overview', pagination, permissions],
-        queryFn: () => listPublicationFeedAction({ page: pagination.pageIndex, size: pagination.pageSize }),
+        queryKey: ['publications', 'feed', 'overview-total', permissions],
+        queryFn: () => listPublicationFeedAction({ page: 0, size: 1 }),
         retry: publicationReadRetry,
     });
     const categoryQueries = useQueries({ queries: categories.map(category => ({
@@ -97,12 +89,5 @@ export function PublicationOverview() {
         {canEvents && <section className="rounded-xl border border-input-border p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-bold text-primary">Eventos administrativos</h3><Link href="/admin/publications/event" className="cursor-pointer text-sm font-bold text-primary underline">Ver todos</Link></div><p className="mt-1 text-sm text-secondary">Todos os estados editoriais, incluindo rascunhos.{adminEvents.data && !adminEvents.isError && ` Total cadastrado: ${adminEvents.data.totalElements}.`}</p>
             {adminEvents.isLoading ? <div role="status" aria-label="Carregando eventos administrativos" className="mt-3 h-16 animate-pulse rounded bg-j-gray-100" /> : adminEvents.isError ? <p role="alert" className="mt-3 text-sm">Não foi possível carregar eventos. <button type="button" className="cursor-pointer underline" onClick={() => void adminEvents.refetch()}>Tentar novamente</button></p> : !adminEvents.data?.content.length ? <p className="mt-3 text-sm">Nenhum evento cadastrado.</p> : <ul className="mt-3 divide-y divide-j-gray-200">{adminEvents.data.content.map(event => <li key={event.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><Link className="cursor-pointer font-bold text-primary underline" href={`/admin/publications/event/${event.id}`}>{event.title}</Link><span>{editorialStates[event.publicationStatus]} · {states[event.eventStatus]}</span><PublicationActionMenu publication={{ ...event, type: 'EVENT', status: event.publicationStatus }} href={`/admin/publications/event/${event.id}`} /></li>)}</ul>}
         </section>}
-        <section aria-labelledby="recent-publications"><h3 id="recent-publications" className="font-bold text-primary">Publicações recentes</h3>
-            <fieldset className="mt-4" aria-describedby="publication-filters-help"><legend className="text-sm font-bold text-j-gray-700">Estado da publicação</legend><p id="publication-filters-help" className="mt-1 text-xs text-secondary">Filtros administrativos ainda não implementados.</p><div className="mt-2 flex flex-wrap gap-2">{publicationStatusOptions.map(option =>
-                <button key={option.value} type="button" title="Filtros ainda não implementados." onClick={() => toast('Filtros ainda não implementados.', { id: 'publication-filters-unavailable' })} className="cursor-pointer rounded-lg border border-j-gray-300 bg-j-white px-3 py-2 text-sm font-semibold text-j-gray-700 hover:bg-j-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-j-blue-800">{option.label}</button>
-            )}</div></fieldset>
-            {feed.isLoading ? <div role="status" aria-label="Carregando publicações recentes" className="mt-4 h-32 animate-pulse rounded bg-j-gray-100" /> : feed.isError ? <p role="alert" className="mt-4 text-sm">{publicationReadError(feed.error).message} <button type="button" className="cursor-pointer underline" onClick={() => void feed.refetch()}>Tentar novamente</button></p> : !feed.data?.content.length ? <p className="mt-4 text-sm">Nenhuma publicação publicada encontrada.</p> : <ul className="mt-4 divide-y divide-j-gray-200">{feed.data.content.map(item => <li key={item.id} className="flex min-w-0 items-center gap-3 py-3"><ImagePreview item={item} className="h-14 w-16 shrink-0" /><div className="min-w-0 flex-1"><p className="truncate font-bold text-primary"><PublicationLink item={item} canAdmin={canAdmin(item.type)} /></p><p className="text-xs text-secondary">{categories.find(entry => entry.type === item.type)!.singular} · Publicado · {feedDate(item.publishedAt)}</p></div><OverviewActions item={item} canAdmin={canAdmin(item.type)} /></li>)}</ul>}
-            {!feed.isError && feed.data && <ListPagination itemLabel="publicações" isFetching={feed.isFetching} pagination={{ pageIndex: feed.data.number, pageSize: pagination.pageSize, pageCount: feed.data.totalPages, rowCount: feed.data.totalElements, pageSizeOptions: PUBLICATION_PAGE_SIZES, onChange: next => { const params = updatePublicationPagination(new URLSearchParams(searchParams.toString()), next); window.history.pushState(null, '', `${pathname}?${params}`); } }} />}
-        </section>
     </div>;
 }

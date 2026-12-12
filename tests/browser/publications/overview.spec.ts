@@ -51,7 +51,7 @@ test('cartão do evento mantém a altura do conteúdo com listas longas ao lado'
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('visão geral reúne publicados, eventos administrativos e filtros indisponíveis', async ({ page, api }) => {
+test('visão geral reúne publicados e eventos administrativos sem listagem duplicada', async ({ page, api }) => {
     const shared = { authorUserId: 7, content: '<p>Conteúdo para teste.</p>', primaryImage: null, likeCount: 0, commentCount: 0, likedByMe: false };
     api.feedItems = [
         { ...shared, id: 14, type: 'EVENT', title: 'Evento publicado recente', publishedAt: '2026-10-30T12:00:00Z', details: { startsAt: '2099-10-30T12:00:00Z', endsAt: null, status: 'OPEN' } },
@@ -66,14 +66,10 @@ test('visão geral reúne publicados, eventos administrativos e filtros indispon
     await expect(page.getByRole('heading', { name: 'Eventos administrativos' })).toBeVisible();
     await expect(page.getByText('Rascunho · Aberto')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Aviso publicado recente' }).first()).toHaveAttribute('href', '/admin/publications/notice/13');
-    const feedCalls = api.calls.filter(call => call.url.pathname === '/publications/feed' && !call.url.searchParams.has('type')).length;
-    expect(feedCalls).toBeGreaterThan(0);
-    const status = page.getByRole('button', { name: 'Rascunhos', exact: true });
-    await status.focus();
-    await expect(status).toHaveAttribute('title', 'Filtros ainda não implementados.');
-    await status.click();
-    await expect(page.getByText('Filtros ainda não implementados.', { exact: true })).toBeVisible();
-    expect(api.calls.filter(call => call.url.pathname === '/publications/feed' && !call.url.searchParams.has('type'))).toHaveLength(feedCalls);
+    await expect(page.getByRole('heading', { name: 'Publicações recentes', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Rascunhos', exact: true })).toHaveCount(0);
+    const totalCall = api.calls.find(call => call.url.pathname === '/publications/feed' && !call.url.searchParams.has('type'));
+    expect(totalCall?.url.searchParams.get('size')).toBe('1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -94,17 +90,6 @@ test('restrição de Membership no feed mantém os eventos administrativos', asy
     await expect(page.getByRole('alert').filter({ hasText: 'Acesso restrito pela Membership' }).first()).toBeVisible();
     await expect(page.getByText('Rascunho · Aberto')).toBeVisible();
     expect(api.calls.some(call => call.url.pathname === '/publications/feed')).toBe(true);
-});
-
-test('paginação consulta outras publicações e preserva o total do feed', async ({ page, api }) => {
-    api.feedItems = Array.from({ length: 13 }, (_, index) => ({ id: 30 - index, type: 'NOTICE' as const, title: `Aviso ${index + 1}`, content: 'Conteúdo', authorUserId: 7, primaryImage: null, publishedAt: '2026-10-30T12:00:00Z', likeCount: 0, commentCount: 0, likedByMe: false, details: {} }));
-    await page.goto('/admin/publications');
-    await expect(page.getByText('12 de 13 itens')).toBeVisible();
-    await page.getByRole('button', { name: 'Próxima página' }).click();
-    await expect(page).toHaveURL(/page=1/);
-    await expect(page.getByText('1 de 13 itens')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Aviso 13' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Indicadores de publicações' }).getByText('13').first()).toBeVisible();
 });
 
 test('rolagem permanece na área do painel', async ({ page, api }) => {
