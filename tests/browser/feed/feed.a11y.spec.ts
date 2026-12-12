@@ -15,7 +15,7 @@ test('feed, validação e detalhe mantêm semântica acessível', async ({ page 
     await auditAccessibility(page, testInfo, 'validation');
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Ver publicação completa: Aviso do clube', exact: true }).click();
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await auditAccessibility(page, testInfo, 'detail');
 });
 
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark']) {
         test(`detalhe ${type} mantém contraste e semântica em ${theme}`, async ({ page }, testInfo) => {
             await page.addInitScript(value => localStorage.setItem('jeep-clube-theme', value), theme);
             await page.goto(`/feed?publication=${id}`);
-            await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+            await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
             await auditAccessibility(page, testInfo, `detail-${type}-${theme}`);
         });
     }

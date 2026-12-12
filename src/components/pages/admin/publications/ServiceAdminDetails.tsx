@@ -24,7 +24,7 @@ export function ServiceAdminDetails({ id }: { id: number }) {
         {query.isError && <div role="alert"><p>{getActionFailure(query.error)?.status === 404 ? 'Serviço não encontrado.' : query.error.message}</p><Button onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
         {data && <PublicationDetailLayout title={data.title} images={data.images} content={data.content} busy={query.isFetching} information={<><PublicationDetailField label="Valor anunciado">{data.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</PublicationDetailField>
                 <PublicationDetailField label="Contato">{data.contactPhone}</PublicationDetailField>
-                <PublicationDetailField label="Autor">#{data.authorUserId}</PublicationDetailField>
+                <PublicationDetailField label="Autor">{data.authorName?.trim() || "Nome indisponível"}</PublicationDetailField>
                 <PublicationDetailField label="Solicitação de origem">#{data.sourceRequestId}</PublicationDetailField>
                 {([['Criação', data.createdAt], ['Atualização', data.updatedAt], ['Publicação', data.publishedAt], ['Arquivamento', data.archivedAt]] as const).map(([label, value]) => <PublicationDetailField key={label} label={label}>{value ? new Date(value).toLocaleString('pt-BR') : 'Não informado'}</PublicationDetailField>)}</>}>
             <p className="text-sm text-secondary">Alterações dependem de proposta do proprietário e revisão. Não há edição ou publicação administrativa direta. Filas de revisão: WEB-227.</p>

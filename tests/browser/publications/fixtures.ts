@@ -12,8 +12,8 @@ export const allActions = ['EVENT_READ_ADMIN', 'EVENT_CREATE', 'EVENT_UPDATE', '
 function initialState() {
     return {
         event: { ...common, id: 7, title: 'Passeio administrativo', publicationStatus: 'DRAFT', eventStatus: 'OPEN', startsAt: '2099-11-15T11:00:00Z', endsAt: null as string | null },
-        notice: { ...common, ...dates, id: 8, title: 'Aviso administrativo', status: 'DRAFT' },
-        service: { ...common, ...dates, id: 9, title: 'Serviço administrativo', sourceRequestId: 80, amount: 150, contactPhone: '12999999999', status: 'PUBLISHED' },
+        notice: { ...common, ...dates, authorName: 'Autora do aviso' as string | null, id: 8, title: 'Aviso administrativo', status: 'DRAFT' },
+        service: { ...common, ...dates, authorName: 'Autor do serviço' as string | null, id: 9, title: 'Serviço administrativo', sourceRequestId: 80, amount: 150, contactPhone: '12999999999', status: 'PUBLISHED' },
         rules: [{ eventId: 7, chargeDefinitionId: 4, requiredForParticipation: false, participationCutoff: '2099-11-15T11:00:00Z', financialDueDate: null as string | null }],
         calls: [] as { method: string; url: URL; body: Record<string, unknown> }[],
         patchStatus: 200, dashboardStatus: 200, publishStatus: 200, exportStatus: 200, holdWrites: false, release: () => {}, missing: false, locked: false,
@@ -22,7 +22,7 @@ function initialState() {
         feedFailure: '' as string,
     };
 }
-type Api = ReturnType<typeof initialState> & { grant: (actions: string[]) => Promise<void> };
+type Api = ReturnType<typeof initialState> & { grant: (actions: string[], identityRead?: boolean) => Promise<void> };
 /** Isolated synthetic API receives real Server Function HTTP calls. No production credentials, queues or destructive remote services. */
 export const test = base.extend<{ api: Api }>({
     api: [async ({ context, page }, runFixture, info) => {
@@ -30,7 +30,7 @@ export const test = base.extend<{ api: Api }>({
         const apiUrl = readLocalUrl('PLAYWRIGHT_API_URL');
         if (Number(apiUrl.port) < 1024) throw new Error('Administration needs an unused local PLAYWRIGHT_API_URL port >=1024.');
         const sign = (data: object) => new SignJWT({ data }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('1h').sign(new TextEncoder().encode('playwright-local-session-not-for-production'));
-        const grant = async (actions: string[]) => { await context.addCookies([{ name: 'Permissions', value: await sign([{ module: 'PUBLICATIONS', actions }]), url: app.origin, httpOnly: true }]); };
+        const grant = async (actions: string[], identityRead = false) => { await context.addCookies([{ name: 'Permissions', value: await sign([{ module: 'PUBLICATIONS', actions }, ...(identityRead ? [{ module: 'IDENTITY', actions: ['USER_READ'] }] : [])]), url: app.origin, httpOnly: true }]); };
         const state: Api = { ...initialState(), grant };
         const errors: string[] = [];
         const forbidden: string[] = [];
@@ -51,7 +51,7 @@ export const test = base.extend<{ api: Api }>({
                 return response.end('titulo\nAviso de teste\n');
             }
             if (url.pathname === '/media/images') { if (method === 'POST') return json({ storageKey }, 201); response.writeHead(200, { 'Content-Type': 'image/png' }); return response.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')); }
-            if (url.pathname === '/admin/events/charge-catalog') return json(paged([{ id: Number(url.searchParams.get('page')) ? 5 : 4, name: 'Definição elegível', description: null, defaultAmount: 50, required: false, paymentAcceptancePolicy: 'AFTER_DUE_DATE' }], 24));
+            if (url.pathname === '/admin/events/charge-catalog') return json(paged([{ id: Number(url.searchParams.get('page')) ? 5 : 4, name: 'Definição elegível', description: 'Descrição da cobrança para o evento.', defaultAmount: 50, required: false, paymentAcceptancePolicy: 'AFTER_DUE_DATE' }], 24));
             if (url.pathname === '/admin/events/7/charges') return json(state.rules);
             if (url.pathname === '/admin/events/7/dashboard') {
                 if (state.dashboardStatus !== 200) return fail(state.dashboardStatus);
@@ -88,6 +88,7 @@ export const test = base.extend<{ api: Api }>({
                 }
                 return json(target);
             }
+            if (url.pathname === '/identity/admin/users/7') return json({ id: 7, name: 'Autor do evento', cpf: '12345678909', status: 'ACTIVE', createdAt: instant });
             if (url.pathname === '/identity/me') return json({ id: 7, name: 'Administrador sintético', cpf: '12345678909', birthDate: '1995-05-12', email: null, rg: null, phoneNumber: null, profilePhotoStorageKey: null, status: 'ACTIVE', createdAt: instant, updatedAt: null, disabledAt: null });
             if (url.pathname === '/publications/feed') {
                 const type = url.searchParams.get('type');

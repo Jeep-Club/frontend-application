@@ -13,6 +13,7 @@ import { useUserStore } from '@/stores/userStore';
 import { hasPermission } from '@/utils/permission/hasPermission';
 import { getActionFailure } from '@/utils/http/ActionError';
 import { publicationAdministrationHref } from '@/utils/publications/administration';
+import { getAdminUserAction } from '@/server/actions/admin/users/detail';
 
 export function EventAdminDetails({ id }: { id: number }) {
     const { setContent, setOpen } = useModal();
@@ -25,6 +26,13 @@ export function EventAdminDetails({ id }: { id: number }) {
     const dashboard = useQuery({ queryKey: ['publications', 'admin', 'events', 'dashboard', id, permissions], queryFn: () => getAdminEventDashboardAction(id), enabled: canRead && canDashboard, retry: false });
     const knownLocked = !!(canDashboard && !dashboard.isError && dashboard.data && (dashboard.data.registrations.length || dashboard.data.financial.length));
     const data = !event.isError && canRead ? event.data : undefined;
+    const canReadAuthor = hasPermission(permissions, 'IDENTITY', 'USER_READ');
+    const author = useQuery({
+        queryKey: ['admin', 'users', 'detail', data?.authorUserId, permissions],
+        queryFn: () => getAdminUserAction(data!.authorUserId),
+        enabled: canReadAuthor && !!data,
+        retry: false,
+    });
     return <div className="flex min-w-0 flex-col gap-5 p-3 md:p-4">
         <PublicationDetailHeader type="Evento" id={data?.id} status={data?.publicationStatus} eventStatus={data?.eventStatus} title={data?.title ?? 'Administrar evento'} actions={data && <PublicationActionMenu publication={{ ...data, type: 'EVENT', status: data.publicationStatus }} complete inline returnHref={back} agendaLocked={knownLocked} />} breadcrumbs={[{ label: 'Home', href: '/feed' }, { label: 'Gestão Administrativa', href: '/admin' }, { label: 'Publicações', href: '/admin/publications' }, { label: 'Eventos', href: back }, { label: data?.title ?? (event.isLoading ? 'Carregando...' : 'Evento indisponível') }]} />
         <Link className="w-fit cursor-pointer rounded-sm text-secondary underline hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-input-border-focus" href={back}>Voltar aos eventos</Link>
@@ -33,9 +41,8 @@ export function EventAdminDetails({ id }: { id: number }) {
         {event.isError && <div role="alert"><p>{getActionFailure(event.error)?.status === 404 ? 'Evento não encontrado.' : event.error.message}</p><Button onClick={() => void event.refetch()}>Tentar novamente</Button></div>}
         {data && <PublicationDetailLayout title={data.title} images={data.images} content={data.content} busy={event.isFetching} information={<><PublicationDetailField label="Início">{new Date(data.startsAt).toLocaleString('pt-BR')}</PublicationDetailField>
                 <PublicationDetailField label="Término">{data.endsAt ? new Date(data.endsAt).toLocaleString('pt-BR') : 'Não informado'}</PublicationDetailField>
-                <PublicationDetailField label="Fuso horário">Horários no fuso do navegador.</PublicationDetailField>
                 <PublicationDetailField label="Local">{data.location ?? "Não informado"}</PublicationDetailField><PublicationDetailField label="Limite informativo de participantes">{data.participantLimit ?? "Não informado"}</PublicationDetailField>
-                <PublicationDetailField label="Autor">#{data.authorUserId}</PublicationDetailField></>}>
+                <PublicationDetailField label="Autor">{canReadAuthor && author.isLoading ? 'Carregando...' : canReadAuthor && !author.isError && author.data?.status === 'ACTIVE' ? author.data.name.trim() || 'Nome indisponível' : 'Nome indisponível'}</PublicationDetailField></>}>
             <section aria-label="Regras atuais" className="min-w-0 space-y-3 rounded-xl border border-input-border bg-background p-4 md:p-5"><h3 className="text-lg font-bold">Regras atuais</h3>
                 {charges.isLoading && <p role="status">Carregando regras...</p>}
                 {charges.isError && <div role="alert"><p>{charges.error.message}</p><Button onClick={() => void charges.refetch()}>Tentar regras novamente</Button></div>}

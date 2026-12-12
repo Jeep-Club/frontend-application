@@ -38,7 +38,7 @@ test('agenda mantém resumo e detalhe compartilhado por provider', async ({ page
     await page.getByRole('button', { name: /Passeio cancelado/ }).click();
     await expect(page.getByRole('heading', { name: 'Passeio cancelado' })).toBeVisible();
     await page.getByRole('button', { name: 'Ver evento e comentários' }).click();
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await page.getByRole('button', { name: 'Fechar publicação' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/agenda$/);
@@ -64,7 +64,7 @@ test('participação existente recebe foco e Escape retorna ao detalhe', async (
     api.eventOpen = true;
     await api.grant(['PUBLICATION_READ', 'EVENT_REGISTER']);
     await page.goto('/feed?publication=2');
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Participar do evento' }).click();
     await expect(page.getByRole('heading', { name: 'Como você vai participar?' })).toBeVisible();
     await expect(page.getByText(/Após confirmar, se houver cobrança configurada para este evento/)).toBeVisible();
@@ -76,7 +76,7 @@ test('participação existente recebe foco e Escape retorna ao detalhe', async (
     await vehicles.getByRole('radio', { name: /Jipe sintético/ }).click();
     await expect(confirm).toBeEnabled();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await expect(page).toHaveURL(/publication=2/);
 });
 
@@ -84,7 +84,7 @@ test('inscrição pendente leva ao histórico pessoal de cobranças', async ({ p
     api.eventOpen = true;
     await api.grant(['PUBLICATION_READ', 'EVENT_REGISTER', 'EVENT_REGISTRATION_READ']);
     await page.goto('/feed?publication=2');
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Participar do evento' }).click();
     await expect(page.getByRole('heading', { name: 'Como você vai participar?' })).toBeVisible();
     await page.getByRole('radio', { name: /Jipe sintético/ }).click();
@@ -124,7 +124,7 @@ test('período exato, tipos, deep link e retorno preservam contexto', async ({ p
     await expect(link).toBeVisible();
     await link.click();
     await expect(page).toHaveURL(/publication=3/);
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).not.toHaveURL(/publication=/);
@@ -177,7 +177,7 @@ test('intervalo inválido não consulta e pode ser corrigido', async ({ page, ap
 test('sessão autenticada consulta feed e detalhe sem permissões granulares de leitura', async ({ page, api }) => {
     await api.grant([]);
     await page.goto('/feed?publication=1');
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     await expect.poll(() => api.calls.some(url => url.pathname === '/publications/feed')).toBe(true);
 });
 
@@ -252,7 +252,7 @@ for (const theme of ['light', 'dark']) {
 test('401 recuperável renova sessão sem perder o detalhe', async ({ page, api }) => {
     api.unauthorizedOnce = true;
     await page.goto('/feed?publication=1');
-    await expect(page.getByRole('dialog').getByText('Autor — identificação #7')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Autor — Autor sintético')).toBeVisible();
     expect(api.calls.some(url => url.pathname === '/authentication/refresh')).toBe(true);
     await expect(page).toHaveURL(/publication=1/);
 });
@@ -323,4 +323,11 @@ test('painel do feed consulta todas as páginas de eventos e leva à agenda', as
     await expect(sidebar.getByRole('link', { name: 'Passeio cancelado' })).toHaveCount(0);
     await expect(sidebar.getByRole('link', { name: 'Ver todos', exact: true })).toHaveAttribute('href', '/agenda');
     await expect(sidebar.getByRole('button', { name: 'Postar' })).toHaveCount(0);
+});
+
+test('detalhe mostra alternativa quando o nome do autor não está disponível', async ({ page, api }) => {
+    api.authorName = null;
+    await page.goto('/feed?publication=1');
+    await expect(page.getByRole('dialog').getByText('Autor — Nome indisponível')).toBeVisible();
+    expect(api.calls.some(call => call.pathname.startsWith('/identity/admin/users'))).toBe(false);
 });

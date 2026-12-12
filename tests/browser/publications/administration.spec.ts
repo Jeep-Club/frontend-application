@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, allActions } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function openAction(page: Page, label: string) {
@@ -61,6 +61,7 @@ test('configuração mantém regras fora da página, adiciona inline e remove ex
     await page.goto('/admin/publications/event/7');
     await page.getByRole('button', { name: 'Configurar associação' }).click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Descrição da cobrança para o evento.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Próximo catálogo' }).click();
     await expect(dialog.getByText('Catálogo: página 2 de 2')).toBeVisible();
     await dialog.getByRole('button', { name: 'Adicionar cobrança' }).click();
@@ -403,6 +404,8 @@ test('detalhes organizam conteúdo e informações em desktop e celular', async 
             await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
             await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
             const information = page.getByRole('complementary', { name: 'Informações gerais' });
+            if (route === 'notice/8') await expect(information.getByText('Autora do aviso')).toBeVisible();
+            if (route === 'service/9') await expect(information.getByText('Autor do serviço')).toBeVisible();
             const gallery = page.getByRole('region', { name: 'Galeria de imagens' });
             await expect(page.getByRole('region', { name: 'Conteúdo', exact: true })).toBeVisible();
             const infoBounds = (await information.boundingBox())!;
@@ -419,4 +422,22 @@ test('detalhes organizam conteúdo e informações em desktop e celular', async 
             if (route === 'event/7') await page.screenshot({ path: testInfo.outputPath(`detalhe-${width}.png`), animations: 'disabled' });
         }
     }
+});
+
+test('autor indisponível não gera consultas adicionais de identidade', async ({ page, api }) => {
+    api.notice.authorName = null;
+    await page.goto('/admin/publications/notice/8');
+    await expect(page.getByRole('complementary', { name: 'Informações gerais' }).getByText('Nome indisponível')).toBeVisible();
+    expect(api.calls.some(call => call.url.pathname.startsWith('/identity/admin/users'))).toBe(false);
+});
+
+test('nome do autor do evento respeita a permissão de identidade', async ({ page, api }) => {
+    await page.goto('/admin/publications/event/7');
+    const information = page.getByRole('complementary', { name: 'Informações gerais' });
+    await expect(information.getByText('Nome indisponível')).toBeVisible();
+    expect(api.calls.some(call => call.url.pathname === '/identity/admin/users/7')).toBe(false);
+    await api.grant(allActions, true);
+    await page.reload();
+    await expect(information.getByText('Autor do evento')).toBeVisible();
+    expect(api.calls.filter(call => call.url.pathname === '/identity/admin/users/7')).toHaveLength(1);
 });

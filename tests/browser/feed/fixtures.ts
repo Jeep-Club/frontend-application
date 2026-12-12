@@ -9,9 +9,9 @@ export const publications = [
     { id: 1, type: 'NOTICE', title: 'Aviso do clube', details: {} },
     { id: 2, type: 'EVENT', title: 'Passeio cancelado', details: { startsAt: '2027-11-10T12:00:00Z', endsAt: '2027-11-10T13:00:00Z', status: 'CANCELLED' } },
     { id: 3, type: 'SERVICE', title: 'Serviço anunciado', details: { amount: 150, contactPhone: '12999999999' } },
-].map(item => ({ ...item, authorUserId: 7, content: '<p>Conteúdo completo para os associados.</p>', publishedAt: instant, primaryImage: { storageKey: key, position: 0, primary: true }, likeCount: 0, commentCount: 0, likedByMe: false }));
+].map(item => ({ ...item, authorUserId: 7, authorName: 'Autor sintético', content: '<p>Conteúdo completo para os associados.</p>', publishedAt: instant, primaryImage: { storageKey: key, position: 0, primary: true }, likeCount: 0, commentCount: 0, likedByMe: false }));
 
-type ApiState = { calls: URL[]; completed: URL[]; feedStatus: number; eventFeedStatus: number; detailStatus: number; mediaFails: boolean; actions: string[]; delay: number; pages: number; failPage: number; empty: boolean; unauthorizedOnce: boolean; refreshFails: boolean; eventOpen: boolean; registration: Record<string, unknown> | null; grant: (actions: string[]) => Promise<void>; };
+type ApiState = { authorName: string | null; calls: URL[]; completed: URL[]; feedStatus: number; eventFeedStatus: number; detailStatus: number; mediaFails: boolean; actions: string[]; delay: number; pages: number; failPage: number; empty: boolean; unauthorizedOnce: boolean; refreshFails: boolean; eventOpen: boolean; registration: Record<string, unknown> | null; grant: (actions: string[]) => Promise<void>; };
 
 /** Synthetic API/session only. Runs real Next Server Functions without using production or weakening the GET-only pilot fixture. */
 export const test = base.extend<{ api: ApiState }>({
@@ -21,7 +21,7 @@ export const test = base.extend<{ api: ApiState }>({
         const sign = (data: object) => new SignJWT({ data }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('1h').sign(new TextEncoder().encode('playwright-local-session-not-for-production'));
         const appUrl = readLocalUrl('PLAYWRIGHT_APP_URL');
         const grant = async (actions: string[]) => { await context.addCookies([{ name: 'Permissions', value: await sign([{ module: 'PUBLICATIONS', actions }]), url: appUrl.origin, httpOnly: true }]); };
-        const state: ApiState = { calls: [], completed: [], feedStatus: 200, eventFeedStatus: 200, detailStatus: 200, mediaFails: false, actions: ['FEED_READ', 'PUBLICATION_READ'], delay: 0, pages: 1, failPage: -1, empty: false, unauthorizedOnce: false, refreshFails: false, eventOpen: false, registration: null, grant };
+        const state: ApiState = { authorName: 'Autor sintético', calls: [], completed: [], feedStatus: 200, eventFeedStatus: 200, detailStatus: 200, mediaFails: false, actions: ['FEED_READ', 'PUBLICATION_READ'], delay: 0, pages: 1, failPage: -1, empty: false, unauthorizedOnce: false, refreshFails: false, eventOpen: false, registration: null, grant };
         const errors: string[] = [];
         const forbidden: string[] = [];
         const allowed = [appUrl.origin, readLocalUrl('PLAYWRIGHT_STORYBOOK_URL').origin];
@@ -54,7 +54,7 @@ export const test = base.extend<{ api: ApiState }>({
                 const item = publications.find(item => item.id === Number(url.pathname.split('/').pop()));
                 if (!item) return failure(404);
                 const { primaryImage, ...detail } = item;
-                return json({ ...detail, details: state.eventOpen && detail.type === 'EVENT' ? { ...detail.details, status: 'OPEN' } : detail.details, images: [primaryImage, { storageKey: key.replace('0000.jpg', '0001.jpg'), position: 1, primary: false }] });
+                return json({ ...detail, authorName: state.authorName, details: state.eventOpen && detail.type === 'EVENT' ? { ...detail.details, status: 'OPEN' } : detail.details, images: [primaryImage, { storageKey: key.replace('0000.jpg', '0001.jpg'), position: 1, primary: false }] });
             }
             if (/^\/events\/\d+\/registrations\/me$/.test(url.pathname) && request.method === 'GET') {
                 if (!state.registration) return json({ status: 404, code: 'EVENT_REGISTRATION_NOT_FOUND', detail: 'Nenhuma inscrição encontrada.' }, 404);
