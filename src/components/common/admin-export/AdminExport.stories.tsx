@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, within } from "storybook/test";
 import { AdminExport } from "./AdminExport";
+import ToastProvider from "@/providers/ToastProvider";
 
 const meta = {
     title: "Componentes/AdminExport",
     component: AdminExport,
     tags: ["autodocs"],
+    decorators: [(Story) => <ToastProvider><Story /></ToastProvider>],
     args: { onExport: fn(async () => undefined) },
     argTypes: {
         formats: { control: "check", options: ["CSV", "PDF"] },
@@ -22,7 +24,7 @@ export const Padrao: Story = {
         const page = within(canvasElement.ownerDocument.body);
         await userEvent.click(await page.findByRole("menuitem", { name: "Planilha CSV" }));
         await expect(args.onExport).toHaveBeenCalledWith("CSV");
-        await expect(await canvas.findByRole("status")).toHaveTextContent("download iniciado");
+        await expect(await canvas.findByText("Arquivo de planilha CSV gerado e download iniciado.")).toBeVisible();
     },
 };
 
@@ -32,7 +34,7 @@ export const PDF: Story = {
         const page = within(canvasElement.ownerDocument.body);
         await userEvent.click(await page.findByRole("menuitem", { name: /^PDF$/ }));
         await expect(args.onExport).toHaveBeenCalledWith("PDF");
-        await expect(await canvas.findByRole("status")).toHaveTextContent("Arquivo PDF gerado");
+        await expect(await canvas.findByText("Arquivo PDF gerado e download iniciado.")).toBeVisible();
     },
 };
 

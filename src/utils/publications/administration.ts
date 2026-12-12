@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 export function publicationAdministrationHref(type: 'EVENT' | 'NOTICE' | 'SERVICE', params?: Pick<URLSearchParams, 'get'>, id?: number) {
     const area = { EVENT: 'event', NOTICE: 'notice', SERVICE: 'service' }[type];
-    const keys = ['page', 'size', 'view', ...(type === 'EVENT' ? ['sort'] : ['publishedFrom', 'publishedTo'])];
+    const keys = ['page', 'size', 'view', 'sort', 'q', 'status', 'eventStatus', 'priority', 'expired', 'from', 'to', 'publishedFrom', 'publishedTo', 'startsFrom', 'startsTo'];
     const context = new URLSearchParams();
     for (const key of keys) {
         const value = params?.get(key);

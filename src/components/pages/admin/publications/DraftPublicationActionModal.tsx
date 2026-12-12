@@ -4,12 +4,14 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { Button, ButtonIcon } from '@/components/common/button';
 import { Form } from '@/components/common/form';
+import { SelectRegister } from '@/components/common/select/select-register';
 import { InputRegister } from '@/components/common/input/input-register';
 import { RichTextRegister } from '@/components/common/rich-text/RichTextRegister';
 import { PublicationGalleryFields } from './PublicationGalleryFields';
 import { useModal } from '@/providers/ModalProvider';
 import { eventChargeFormRowSchema, parseEventChargeRows } from '@/schemas/publications/create';
 import { EventChargeFields } from './EventChargeFields';
+import { PublicationDateTimeField } from './PublicationDateTimeField';
 import { draftEditorialSchema } from '@/schemas/publications/draft';
 import { type EventChargeRule, type AdminEvent } from '@/schemas/publications/admin';
 import { mutateDraftPublicationAction } from '@/server/actions/publications/draft';
@@ -26,8 +28,8 @@ import { resolvePublicationGallery, type PublicationGalleryItem } from '@/utils/
 import toast from 'react-hot-toast';
 import { X } from 'lucide-react';
 
-export interface DraftPublicationTarget { id: number; type: 'NOTICE' | 'EVENT' | 'SERVICE'; status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; title: string; content: string; images?: AdminEvent['images']; startsAt?: string; endsAt?: string | null; eventStatus?: AdminEvent['eventStatus']; chargeRules?: EventChargeRule[] }
-const editSchema = draftEditorialSchema.extend({ startsAt: z.string(), endsAt: z.string(), charges: z.array(eventChargeFormRowSchema) });
+export interface DraftPublicationTarget { id: number; type: 'NOTICE' | 'EVENT' | 'SERVICE'; status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; title: string; content: string; images?: AdminEvent['images']; startsAt?: string; endsAt?: string | null; eventStatus?: AdminEvent['eventStatus']; chargeRules?: EventChargeRule[]; location?: string | null; participantLimit?: number | null; priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT"; validFrom?: string | null; validUntil?: string | null }
+const editSchema = draftEditorialSchema.extend({ startsAt: z.string(), endsAt: z.string(), location: z.string(), participantLimit: z.string(), priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]), validFrom: z.string(), validUntil: z.string(), charges: z.array(eventChargeFormRowSchema) });
 type EditData = z.infer<typeof editSchema>;
 const labels = { charges: 'Salvar regras financeiras', edit: 'Salvar alterações', publish: 'Publicar', delete: 'Excluir', archive: 'Arquivar', cancel: 'Cancelar evento', finish: 'Encerrar evento' };
 function localTime(value?: string | null) { if (!value) return ''; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19); }
@@ -37,6 +39,11 @@ function makeEditSchema(publication: DraftPublicationTarget, action: keyof typeo
         if (action === 'charges' && publication.startsAt) {
             try { parseEventChargeRows(values.charges, publication.startsAt); }
             catch (error) { ctx.addIssue({ code: 'custom', path: ['charges'], message: error instanceof z.ZodError ? 'Confira as definições, valores, datas e a duplicidade das cobranças.' : error instanceof Error ? error.message : 'Confira as cobranças.' }); }
+        }
+        if (action === 'edit' && publication.type === 'NOTICE' && values.validFrom && values.validUntil && Date.parse(values.validFrom) > Date.parse(values.validUntil)) ctx.addIssue({ code: 'custom', path: ['validUntil'], message: 'O fim deve ser posterior ao início.' });
+        if (action === 'edit' && publication.type === 'EVENT') {
+            if (values.location !== (publication.location ?? '') && (!values.location.trim() || values.location.length > 500)) ctx.addIssue({ code: 'custom', path: ['location'], message: 'Informe o local com até 500 caracteres.' });
+            if (values.participantLimit && (!/^\d+$/.test(values.participantLimit) || Number(values.participantLimit) < 1 || Number(values.participantLimit) > 2147483647)) ctx.addIssue({ code: 'custom', path: ['participantLimit'], message: 'Informe um número inteiro positivo.' });
         }
         if (action !== 'edit' || publication.type !== 'EVENT' || agendaLocked || publication.eventStatus !== 'OPEN') return;
         const startChanged = values.startsAt !== localTime(publication.startsAt);
@@ -54,7 +61,9 @@ function EditFields({ publication, gallery, primaryId, onChange, galleryError, o
     }, [serverError, setError]);
     return <><fieldset disabled={isSubmitting} className="w-full min-w-0 space-y-4 [&_select]:!bg-input-bg [&_select]:!text-input-text">
         <InputRegister name="title" label="Título" required maxLength={200} /><RichTextRegister name="content" label="Conteúdo" required />
-        {publication.type === 'EVENT' && <fieldset disabled={agendaLocked} className="space-y-3"><legend className="font-bold">Agenda</legend><p className="text-sm">Horários no fuso do navegador. Qualquer inscrição, inclusive cancelada, ou fato financeiro bloqueia a agenda e as cobranças. O servidor confirma a elegibilidade.</p>{agendaLocked && <p role="status">Agenda indisponível para edição neste estado ou pelos registros conhecidos.</p>}<InputRegister name="startsAt" label="Início" type="datetime-local" step="1" /><InputRegister name="endsAt" label="Término (opcional)" type="datetime-local" step="1" /></fieldset>}
+        {publication.type === 'NOTICE' && <><SelectRegister name="priority" label="Prioridade"><option value="LOW">Baixa</option><option value="NORMAL">Normal</option><option value="HIGH">Alta</option><option value="URGENT">Urgente</option></SelectRegister><PublicationDateTimeField name="validFrom" label="Válido a partir de" disabled={isSubmitting} /><PublicationDateTimeField name="validUntil" label="Válido até" disabled={isSubmitting} /></>}
+        {publication.type === 'EVENT' && <><InputRegister name="location" label="Local" maxLength={500} /><InputRegister name="participantLimit" label="Limite de participantes (informativo)" type="number" min="1" /><p className="text-sm">O limite não bloqueia inscrições.</p></>}
+        {publication.type === 'EVENT' && <fieldset disabled={agendaLocked} className="space-y-3"><legend className="font-bold">Agenda</legend><p className="text-sm">Horários no fuso do navegador. Qualquer inscrição, inclusive cancelada, ou fato financeiro bloqueia a agenda e as cobranças. O servidor confirma a elegibilidade.</p>{agendaLocked && <p role="status">Agenda indisponível para edição neste estado ou pelos registros conhecidos.</p>}<PublicationDateTimeField name="startsAt" label="Início" disabled={isSubmitting || agendaLocked} /><PublicationDateTimeField name="endsAt" label="Término (opcional)" disabled={isSubmitting || agendaLocked} /></fieldset>}
         {publication.images && <PublicationGalleryFields publicationType={publication.type} items={gallery} primaryId={primaryId} onChange={onChange} disabled={isSubmitting} error={galleryError} />}
     </fieldset><div className="flex w-full flex-wrap gap-3"><Button disabled={isSubmitting} onClick={onClose}>Voltar</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Salvando...' : 'Salvar alterações'}</Button></div></>;
 }
@@ -90,7 +99,7 @@ export function DraftPublicationActionModal({ publication, action, returnHref, a
                 const original = publication.chargeRules.map(rule => ({ chargeDefinitionId: rule.chargeDefinitionId, requiredForParticipation: rule.requiredForParticipation, participationCutoff: rule.participationCutoff, ...(rule.financialDueDate ? { financialDueDate: rule.financialDueDate } : {}) }));
                 if (JSON.stringify(charges) !== JSON.stringify(original)) await updateAdminEventAction(publication.id, { charges });
             } else if (action === 'edit' && values) {
-                const patch: { title?: string; content?: string; images?: AdminEvent['images']; startsAt?: string; endsAt?: string | null } = {};
+                const patch: { title?: string; content?: string; images?: AdminEvent['images']; startsAt?: string; endsAt?: string | null; location?: string; participantLimit?: number | null; priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; validFrom?: string | null; validUntil?: string | null } = {};
                 if (values.title !== publication.title) patch.title = values.title;
                 if (values.content !== publication.content) patch.content = values.content;
                 if (publication.images) {
@@ -99,12 +108,17 @@ export function DraftPublicationActionModal({ publication, action, returnHref, a
                     if (JSON.stringify(images) !== JSON.stringify(publication.images)) patch.images = images;
                 }
                 if (publication.type === 'EVENT') {
+                    if (values.location !== (publication.location ?? '')) patch.location = values.location.trim();
+                    if (values.participantLimit !== String(publication.participantLimit ?? '')) patch.participantLimit = values.participantLimit ? Number(values.participantLimit) : null;
                     if (!agendaLocked && publication.eventStatus === 'OPEN') {
                         if (values.startsAt !== localTime(publication.startsAt)) patch.startsAt = new Date(values.startsAt).toISOString();
                         if (values.endsAt !== localTime(publication.endsAt)) patch.endsAt = values.endsAt ? new Date(values.endsAt).toISOString() : null;
                     }
                     await updateAdminEventAction(publication.id, patch);
                 } else if (publication.type === 'NOTICE') {
+                    if (values.priority !== (publication.priority ?? 'NORMAL')) patch.priority = values.priority;
+                    if (values.validFrom !== localTime(publication.validFrom)) patch.validFrom = values.validFrom ? new Date(values.validFrom).toISOString() : null;
+                    if (values.validUntil !== localTime(publication.validUntil)) patch.validUntil = values.validUntil ? new Date(values.validUntil).toISOString() : null;
                     await updateAdminNoticeAction(publication.id, patch);
                 }
             } else {
@@ -144,7 +158,7 @@ export function DraftPublicationActionModal({ publication, action, returnHref, a
         <header className="mb-5 flex items-start justify-between gap-3"><div><h2 id="publication-action-title" className="text-xl font-bold text-j-blue-800">{action === 'edit' ? 'Editar publicação' : `${labels[action]}?`}</h2><p className="mt-2 break-words font-bold">{publication.title}</p></div><ButtonIcon aria-label="Fechar" disabled={mutation.isPending} onClick={setClose}><X /></ButtonIcon></header>
         <p className="mb-5">{descriptions[action]}</p>
         {mutation.isError && <p role="alert" className="mb-4 text-input-error-text">{getActionFailure(mutation.error)?.message ?? mutation.error.message}{getActionFailure(mutation.error)?.status === 409 ? ' Os dados foram relidos. Feche e reabra para comparar com a versão atual; os valores digitados foram preservados.' : ''}</p>}
-        {action === 'edit' || action === 'charges' ? <Form<EditData> schema={makeEditSchema(publication, action, agendaLocked)} formOptions={{ defaultValues: { title: publication.title, content: publication.content, startsAt: localTime(publication.startsAt), endsAt: localTime(publication.endsAt), charges: (publication.chargeRules ?? []).map(rule => ({ mode: 'existing' as const, chargeDefinitionId: String(rule.chargeDefinitionId), name: '', description: '', amount: '', billingRequired: false, requiredForParticipation: rule.requiredForParticipation, participationCutoff: rule.participationCutoff, financialDueDate: rule.financialDueDate ?? '', paymentAcceptancePolicy: '' })) } }} onSubmit={async values => { try { await mutation.mutateAsync(values); } catch { /* Global Query handler reports the public failure. Values remain mounted. */ } }} onError={() => {}}>{action === 'charges' ? <><EventChargeFields disabled={mutation.isPending || agendaLocked} /><Button type="submit" disabled={mutation.isPending || agendaLocked}>{mutation.isPending ? 'Salvando...' : 'Salvar regras financeiras'}</Button></> : <EditFields serverError={mutation.error} publication={publication} gallery={gallery} primaryId={primaryId} galleryError={galleryError} agendaLocked={agendaLocked || publication.eventStatus !== 'OPEN'} onChange={(items, primary) => { setGallery(items); setPrimary(primary); setGalleryError(''); }} onClose={setClose} />}</Form>
+        {action === 'edit' || action === 'charges' ? <Form<EditData> schema={makeEditSchema(publication, action, agendaLocked)} formOptions={{ defaultValues: { title: publication.title, content: publication.content, startsAt: localTime(publication.startsAt), endsAt: localTime(publication.endsAt), location: publication.location ?? "", participantLimit: String(publication.participantLimit ?? ""), priority: publication.priority ?? "NORMAL", validFrom: localTime(publication.validFrom), validUntil: localTime(publication.validUntil), charges: (publication.chargeRules ?? []).map(rule => ({ mode: 'existing' as const, chargeDefinitionId: String(rule.chargeDefinitionId), name: '', description: '', amount: '', billingRequired: false, requiredForParticipation: rule.requiredForParticipation, participationCutoff: rule.participationCutoff, financialDueDate: rule.financialDueDate ?? '', paymentAcceptancePolicy: '' })) } }} onSubmit={async values => { try { await mutation.mutateAsync(values); } catch { /* Global Query handler reports the public failure. Values remain mounted. */ } }} onError={() => {}}>{action === 'charges' ? <><EventChargeFields disabled={mutation.isPending || agendaLocked} /><Button type="submit" disabled={mutation.isPending || agendaLocked}>{mutation.isPending ? 'Salvando...' : 'Salvar regras financeiras'}</Button></> : <EditFields serverError={mutation.error} publication={publication} gallery={gallery} primaryId={primaryId} galleryError={galleryError} agendaLocked={agendaLocked || publication.eventStatus !== 'OPEN'} onChange={(items, primary) => { setGallery(items); setPrimary(primary); setGalleryError(''); }} onClose={setClose} />}</Form>
             : <div className="flex flex-wrap gap-3"><Button disabled={mutation.isPending} onClick={setClose}>Voltar</Button><Button disabled={mutation.isPending} aria-busy={mutation.isPending} onClick={() => mutation.mutate(undefined)}>{mutation.isPending ? 'Processando...' : labels[action]}</Button></div>}
     </dialog>;
 }

@@ -458,7 +458,7 @@ export function getPublicationsTourSteps(isMobile: boolean = false): DriveStep[]
             element: "#tour-publications-types",
             popover: {
                 title: createStepHeader("Filtro por Tipo de Publicação", ICONS.layers),
-                description: "Alterne entre <strong>Todos</strong>, <strong>Serviços</strong>, <strong>Avisos</strong> e <strong>Eventos</strong> para focar na categoria que deseja administrar.",
+                description: "Alterne entre <strong>Visão geral</strong>, <strong>Serviços</strong>, <strong>Avisos</strong> e <strong>Eventos</strong> para focar na categoria que deseja administrar.",
                 side: "bottom",
                 align: "center",
             },
@@ -476,7 +476,7 @@ export function getPublicationsTourSteps(isMobile: boolean = false): DriveStep[]
             element: "#tour-publications-status",
             popover: {
                 title: createStepHeader("Estado da Publicação", ICONS.sliders),
-                description: "Filtre os registros pelo estágio editorial: visualize <strong>Todos</strong>, apenas os já <strong>Publicados</strong> no mural, os <strong>Rascunhos</strong> em preparação ou os <strong>Arquivados</strong>.",
+                description: "Filtre os registros pelo estágio editorial: use a busca e os filtros de cada categoria, incluindo o estado editorial. Serviços não possuem rascunho.",
                 side: "bottom",
                 align: "center",
             },

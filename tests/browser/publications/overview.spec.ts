@@ -1,4 +1,55 @@
-import { test, expect } from './fixtures';
+import { test, expect, allActions } from './fixtures';
+
+test('exportação informa o resultado em uma única notificação', async ({ page, api }) => {
+    await api.grant([...allActions, 'EXPORT']);
+    await page.goto('/admin/publications');
+    const exportNotice = page.getByRole('button', { name: 'Exportar avisos' });
+    const notifications = page.getByRole('region', { name: 'Notificações' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await exportNotice.click();
+        const download = page.waitForEvent('download');
+        await page.getByRole('menuitem', { name: 'Planilha CSV' }).click();
+        expect((await download).suggestedFilename()).toBe('publicacoes.csv');
+        await expect(notifications.getByText('Arquivo de planilha CSV gerado e download iniciado.')).toHaveCount(1);
+    }
+    expect(api.calls.filter(call => call.url.pathname === '/admin/notices/export')).toHaveLength(2);
+    api.exportStatus = 500;
+    await exportNotice.click();
+    await page.getByRole('menuitem', { name: 'Planilha CSV' }).click();
+    await expect(notifications.getByText('Condição sintética: releia os dados antes de decidir.')).toHaveCount(1);
+    await expect(notifications.getByText('Arquivo de planilha CSV gerado e download iniciado.')).toHaveCount(0);
+});
+
+test('cartão do evento mantém a altura do conteúdo com listas longas ao lado', async ({ page, api }) => {
+    const shared = { authorUserId: 7, content: 'Conteúdo para teste.', primaryImage: null, likeCount: 0, commentCount: 0, likedByMe: false, publishedAt: '2026-10-30T12:00:00Z' };
+    api.feedItems = [
+        { ...shared, id: 100, type: 'EVENT', title: 'Evento recente', details: { startsAt: '2099-10-30T12:00:00Z', endsAt: null, status: 'OPEN' } },
+        ...Array.from({ length: 3 }, (_, index) => ({ ...shared, id: 200 + index, type: 'NOTICE' as const, title: `Aviso ${index + 1}`, details: {} })),
+        ...Array.from({ length: 4 }, (_, index) => ({ ...shared, id: 300 + index, type: 'SERVICE' as const, title: `Serviço ${index + 1}`, details: { amount: 150, contactPhone: '12999999999' } })),
+    ];
+    await page.goto('/admin/publications');
+    const eventCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Evento publicado mais recente' }) }).last();
+    const article = eventCard.locator('article');
+    await expect(article).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Serviço 4' }).first()).toBeVisible();
+    const cardBox = await eventCard.boundingBox();
+    const articleBox = await article.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(articleBox).not.toBeNull();
+    expect(cardBox!.y + cardBox!.height - articleBox!.y - articleBox!.height).toBeLessThan(40);
+    for (const title of ['Evento recente', 'Aviso 1', 'Serviço 1']) {
+        const item = page.locator('article').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+        const text = await item.getByRole('heading', { name: title }).boundingBox();
+        const action = await item.getByRole('button', { name: `Ações: ${title}` }).boundingBox();
+        expect(text).not.toBeNull();
+        expect(action).not.toBeNull();
+        expect(action!.x).toBeGreaterThanOrEqual(text!.x + text!.width);
+        expect(action!.y).toBeLessThan(text!.y + text!.height);
+    }
+    await page.getByRole('button', { name: 'Ações: Aviso 1' }).first().click();
+    await expect(page.getByRole('menuitem', { name: 'Acessar' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test('visão geral reúne publicados, eventos administrativos e filtros indisponíveis', async ({ page, api }) => {
     const shared = { authorUserId: 7, content: '<p>Conteúdo para teste.</p>', primaryImage: null, likeCount: 0, commentCount: 0, likedByMe: false };

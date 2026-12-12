@@ -37,10 +37,11 @@ export function parseEventChargeRows(rows: EventChargeFormRow[], startsAt: strin
     return eventChargesSchema.parse(charges);
 }
 export const createPublicationSchema = z.discriminatedUnion("type", [
-    z.object({ type: z.literal("NOTICE"), ...common }),
-    z.object({ type: z.literal("EVENT"), ...common, startsAt: publicationInstantSchema, endsAt: publicationInstantSchema.nullable(), charges: eventChargesSchema.optional() }),
+    z.object({ type: z.literal("NOTICE"), ...common, priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(), validFrom: publicationInstantSchema.nullable().optional(), validUntil: publicationInstantSchema.nullable().optional() }),
+    z.object({ type: z.literal("EVENT"), ...common, location: text.max(500), participantLimit: z.number().int().positive().nullable().optional(), startsAt: publicationInstantSchema, endsAt: publicationInstantSchema.nullable(), charges: eventChargesSchema.optional() }),
     z.object({ type: z.literal("SERVICE"), ...common, amount: z.number().min(0.01).max(9999999999999.99).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.01, "Use até duas casas decimais."), contactPhone: text.regex(/^\d{10,11}$/, "Informe um telefone com DDD.") }),
 ]).superRefine((data, ctx) => {
+    if (data.type === "NOTICE" && data.validFrom && data.validUntil && Date.parse(data.validFrom) > Date.parse(data.validUntil)) ctx.addIssue({ code: "custom", path: ["validUntil"], message: "O fim deve ser posterior ao início." });
     if (data.type !== "EVENT") return;
     for (const [index, charge] of (data.charges ?? []).entries()) {
         if (charge.participationCutoff && (Date.parse(charge.participationCutoff) <= Date.now() || Date.parse(charge.participationCutoff) > Date.parse(data.startsAt))) ctx.addIssue({ code: 'custom', path: ['charges', index, 'participationCutoff'], message: 'O prazo para confirmar participação deve estar no futuro e até o início do evento.' });
@@ -68,11 +69,14 @@ export const publicationFormSchema = z.object({
     photos: z.array(fileSchema).min(1, "Envie pelo menos uma imagem.").max(5),
     primaryIndex: z.string(),
     charges: z.array(eventChargeFormRowSchema).optional(),
-    startsAt: z.string(), endsAt: z.string(), amount: z.string(), contactPhone: z.string(),
+    location: z.string(), participantLimit: z.string(), priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]), validFrom: z.string(), validUntil: z.string(), startsAt: z.string(), endsAt: z.string(), amount: z.string(), contactPhone: z.string(),
 }).superRefine((data, ctx) => {
     const primary = Number(data.primaryIndex);
     if (!Number.isInteger(primary) || primary < 0 || primary >= data.photos.length) ctx.addIssue({ code: "custom", path: ["primaryIndex"], message: "Selecione a imagem de capa." });
+    if (data.type === "NOTICE" && data.validFrom && data.validUntil && Date.parse(data.validFrom) > Date.parse(data.validUntil)) ctx.addIssue({ code: 'custom', path: ['validUntil'], message: 'O fim deve ser posterior ao início.' });
     if (data.type === "EVENT") {
+        if (!data.location.trim() || data.location.trim().length > 500) ctx.addIssue({ code: 'custom', path: ['location'], message: 'Informe o local com até 500 caracteres.' });
+        if (data.participantLimit && (!/^\d+$/.test(data.participantLimit) || Number(data.participantLimit) < 1 || Number(data.participantLimit) > 2147483647)) ctx.addIssue({ code: 'custom', path: ['participantLimit'], message: 'Informe um número inteiro positivo.' });
         try { parseEventChargeRows(data.charges ?? [], data.startsAt); } catch (error) { ctx.addIssue({ code: 'custom', path: ['charges'], message: error instanceof z.ZodError ? 'Confira os campos e as definições das cobranças.' : error instanceof Error ? error.message : 'Confira as cobranças.' }); }
         const start = Date.parse(data.startsAt);
         const end = Date.parse(data.endsAt);

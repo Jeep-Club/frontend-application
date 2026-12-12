@@ -4,14 +4,16 @@ import { AdminExport } from '@/components/common/admin-export/AdminExport';
 import { exportAdminPublicationsAction } from '@/server/actions/publications/export';
 import { PageHeader } from '@/components/common/page-header';
 import { TourHelpButton } from '@/components/common/tour/TourHelpButton';
-import { publicationReadError, publicationReadRetry } from '@/components/pages/feed/feedDisplay';
+import { publicationReadError } from '@/components/pages/feed/feedDisplay';
 import { publicationCreationTypes } from '@/config/publicationCreation';
 import { publicationManagementSections } from '@/config/publicationManagement';
 import { getPublicationsTourSteps } from '@/config/tourSteps';
 import { usePageTour } from '@/hooks/useTour';
 import { useModal } from '@/providers/ModalProvider';
-import { listAdminPublicationsAction } from '@/server/actions/publications/list';
-import { listPublicationFeedAction } from '@/server/actions/publications/feed';
+import { listAdminCategoryAction } from '@/server/actions/publications/admin-list';
+import { adminPublicationListSchema } from '@/schemas/publications/admin-list';
+import { Select } from '@/components/common/select/select';
+import { useCallback } from 'react';
 import { useUserStore } from '@/stores/userStore';
 import { hasPermission } from '@/utils/permission/hasPermission';
 import { parsePublicationPagination, updatePublicationPagination } from '@/utils/publications/pagination';
@@ -21,8 +23,6 @@ import { CreatePublicationModal } from './CreatePublicationModal';
 import { PublicationList } from './PublicationList';
 import { PublicationOverview } from './PublicationOverview';
 import { PublicationSearchFilters } from './PublicationSearchFilters';
-import { publicationFeedFiltersSchema } from '@/schemas/publications/feed';
-import { publicationAdministrationHref } from '@/utils/publications/administration';
 
 export default function PublicationManagement({ type = '' }: { type?: 'EVENT' | 'NOTICE' | 'SERVICE' | '' }) {
     const permissions = useUserStore(state => state.permissions);
@@ -31,16 +31,18 @@ export default function PublicationManagement({ type = '' }: { type?: 'EVENT' | 
     const searchParams = useSearchParams();
     const router = useRouter();
     const pagination = parsePublicationPagination(searchParams);
-    const requestedSort = searchParams.get('sort');
-    const sort = requestedSort === 'createdAt,asc' ? 'createdAt,asc' : 'createdAt,desc';
     const view = searchParams.get('view') === 'grid' ? 'grid' : 'list';
-    const publishedFrom = searchParams.get('publishedFrom') || undefined;
-    const publishedTo = searchParams.get('publishedTo') || undefined;
-    const period = publicationFeedFiltersSchema.safeParse({ publishedFrom, publishedTo });
+    const filters = Object.fromEntries(['q', 'status', 'eventStatus', 'priority', 'expired', 'from', 'to', 'publishedFrom', 'publishedTo', 'startsFrom', 'startsTo', 'sort'].flatMap(key => searchParams.get(key) ? [[key, searchParams.get(key)!]] : []));
+    const input = adminPublicationListSchema.safeParse({ type, ...filters, page: pagination.pageIndex, size: pagination.pageSize });
     function navigateParams(params: URLSearchParams) { window.history.pushState(null, '', `${pathname}?${params}`); }
+    const changeFilters = useCallback((values: Record<string, string | undefined>) => {
+        const params = new URLSearchParams(window.location.search);
+        for (const [key, value] of Object.entries(values)) { if (value) params.set(key, value); else params.delete(key); }
+        params.set('page', '0');
+        window.history.replaceState(null, '', `${pathname}?${params}`);
+    }, [pathname]);
     function changePage(next: { pageIndex: number; pageSize: number }) { navigateParams(updatePublicationPagination(new URLSearchParams(searchParams.toString()), next)); }
     function changeView(next: 'list' | 'grid') { const params = new URLSearchParams(searchParams.toString()); params.set('view', next); navigateParams(params); }
-    function changeOrder(next: 'asc' | 'desc') { const params = new URLSearchParams(searchParams.toString()); params.set('sort', `createdAt,${next}`); params.set('page', '0'); navigateParams(params); }
     const can = (action: string) => hasPermission(permissions, 'PUBLICATIONS', action);
     const sections = publicationManagementSections.filter(section => section.readActions.some(can) || publicationCreationTypes.some(entry => entry.type === section.type && can(entry.action)));
     const canCreate = publicationCreationTypes.some(entry => (!type || entry.type === type) && can(entry.action));
@@ -50,21 +52,15 @@ export default function PublicationManagement({ type = '' }: { type?: 'EVENT' | 
         autoStartOnFirstVisit: false,
         enabled: sections.length > 0 || canCreate,
     });
-    const events = useQuery({
-        queryKey: ['publications', 'admin', 'events', 'list', pagination, sort, permissions],
-        queryFn: () => listAdminPublicationsAction({ page: pagination.pageIndex, size: pagination.pageSize, sort }),
-        enabled: type === 'EVENT' && can('EVENT_READ_ADMIN'), refetchOnWindowFocus: false,
-    });
-    const isLookup = type === 'NOTICE' || type === 'SERVICE';
-    const canLookup = can(type === 'EVENT' ? 'EVENT_READ_ADMIN' : type === 'NOTICE' ? 'NOTICE_READ' : 'SERVICE_ADMIN_READ');
-    const published = useQuery({
-        queryKey: ['publications', 'feed', 'admin-category', type, pagination, publishedFrom, publishedTo, permissions],
-        queryFn: () => listPublicationFeedAction({ type: type as 'NOTICE' | 'SERVICE', publishedFrom, publishedTo, page: pagination.pageIndex, size: pagination.pageSize }),
-        enabled: isLookup && period.success, retry: publicationReadRetry,
+    const canRead = !!type && can(type === 'EVENT' ? 'EVENT_READ_ADMIN' : type === 'NOTICE' ? 'NOTICE_READ' : 'SERVICE_ADMIN_READ');
+    const results = useQuery({
+        queryKey: ['publications', 'admin', type === 'EVENT' ? 'events' : type === 'NOTICE' ? 'notices' : 'services', 'list', filters, pagination, permissions],
+        queryFn: () => { if (!input.success) throw new Error('Filtros inválidos.'); return listAdminCategoryAction(input.data); },
+        enabled: Boolean(type && canRead && input.success), retry: false, refetchOnWindowFocus: false,
     });
     function selectType(next: string) {
         const section = publicationManagementSections.find(section => section.type === next);
-        router.push(section ? `/admin/publications/${section.route}` : '/admin/publications');
+        router.push(section ? `/admin/publications/${section.route}` : '/admin/publications', { scroll: false });
     }
     return <div className="flex min-w-0 flex-col gap-5 p-3 md:p-4">
         <PageHeader id="tour-publications-header" title="Gestão de publicações" breadcrumbs={[{ label: 'Home', href: '/feed' }, { label: 'Gestão Administrativa', href: '/admin' }, ...(type ? [{ label: 'Publicações', href: '/admin/publications' }, { label: publicationManagementSections.find(section => section.type === type)!.title }] : [{ label: 'Publicações' }])]} actions={<TourHelpButton id="tour-header-help-btn" onClick={restartTour} label="Como gerenciar publicações?" className="w-full justify-center sm:w-auto" />} />
@@ -79,23 +75,18 @@ export default function PublicationManagement({ type = '' }: { type?: 'EVENT' | 
                 {canCreate && <Button id="tour-publications-create-btn" onClick={() => { setContent(<CreatePublicationModal initialType={publicationCreationTypes.some(entry => entry.type === type && can(entry.action)) ? type as 'EVENT' | 'NOTICE' | 'SERVICE' : undefined} />); setOpen(); }}>Criar publicação</Button>}
             </div>
             {!type && sections.length > 0 && <PublicationOverview />}
-            {type && <PublicationSearchFilters key={type} type={type} canReadId={canLookup} canReadList={type === 'EVENT' ? canLookup : !publicationReadError(published.error).restricted} publishedFrom={publishedFrom} publishedTo={publishedTo} onOpenId={id => router.push(publicationAdministrationHref(type, searchParams, id))} onPeriod={next => {
-                const params = new URLSearchParams(searchParams.toString());
-                let changed = false;
-                for (const key of ['publishedFrom', 'publishedTo'] as const) {
-                    if ((params.get(key) ?? undefined) === next[key]) continue;
-                    changed = true;
-                    if (next[key]) params.set(key, next[key]!); else params.delete(key);
-                }
-                if (changed) {
-                    params.set('page', '0');
-                    navigateParams(params);
-                }
-            }} onClear={() => { const params = new URLSearchParams(searchParams.toString()); for (const key of ['publishedFrom', 'publishedTo', 'status', 'q']) params.delete(key); params.set('page', '0'); navigateParams(params); }} />}
-            {type === 'EVENT' && (canLookup ? <PublicationList listParams={searchParams} page={events.data ? { ...events.data, content: events.data.content.map(event => ({ ...event, type: 'EVENT' as const, status: event.publicationStatus })) } : undefined} pageIndex={pagination.pageIndex} pageSize={pagination.pageSize} view={view} onViewChange={changeView} ordering={{ direction: sort === 'createdAt,asc' ? 'asc' : 'desc', title: `Ordenado pela data de criação, ${sort === 'createdAt,asc' ? 'mais antigas' : 'mais recentes'} primeiro. Clique para inverter.`, onChange: changeOrder }} isLoading={events.isLoading} isFetching={events.isFetching} error={events.error?.message} onRetry={() => void events.refetch()} onPaginationChange={changePage} /> : <p className="mt-4">Você pode criar eventos, mas não possui permissão para consultar a lista.</p>)}
-            {isLookup && <div className="mt-4 space-y-4"><p className="text-sm text-j-gray-600">Exibindo publicações disponíveis no feed. Outros registros podem ser consultados pelo ID.</p>
-                <PublicationList listParams={searchParams} page={published.isError || !period.success ? undefined : published.data ? { ...published.data, content: published.data.content.map(item => ({ ...item, status: 'PUBLISHED' as const, images: item.primaryImage ? [item.primaryImage] : [] })) } : undefined} pageIndex={pagination.pageIndex} pageSize={pagination.pageSize} view={view} onViewChange={changeView} ordering={{ direction: 'desc', title: 'Ordenado pela data de publicação, mais recentes primeiro. A API ainda não permite inverter a ordem.' }} emptyDescription={publishedFrom || publishedTo ? 'Nenhuma publicação no período selecionado. Ajuste o período ou limpe os filtros.' : undefined} isLoading={published.isLoading} isFetching={published.isFetching} error={!period.success ? 'Período inválido. Revise os filtros de publicação.' : published.isError ? publicationReadError(published.error).message : undefined} onRetry={() => void published.refetch()} canManage={canLookup} canViewFeed onPaginationChange={changePage} />
-            </div>}
+            {type && canRead && <>
+                <PublicationSearchFilters key={type} type={type} params={new URLSearchParams(searchParams.toString())} onChange={changeFilters} onClear={() => changeFilters(Object.fromEntries(['q', 'status', 'eventStatus', 'priority', 'expired', 'from', 'to', 'publishedFrom', 'publishedTo', 'startsFrom', 'startsTo'].map(key => [key, undefined])))} />
+                <div className="mt-4 w-full sm:w-64"><Select name="sort" label="Ordenar por" value={filters.sort ?? 'createdAt,desc'} onValueChange={value => changeFilters({ sort: String(value) })} options={[
+                    { value: 'createdAt,desc', label: 'Criação: mais recentes' }, { value: 'createdAt,asc', label: 'Criação: mais antigas' },
+                    { value: 'title,asc', label: 'Título: A a Z' }, { value: 'title,desc', label: 'Título: Z a A' },
+                    ...(type === 'EVENT' ? [{ value: 'startsAt,asc', label: 'Início: mais próximos' }, { value: 'startsAt,desc', label: 'Início: mais distantes' }] : [{ value: 'publishedAt,desc', label: 'Publicação: mais recentes' }, { value: 'publishedAt,asc', label: 'Publicação: mais antigas' }]),
+                    ...(type === 'NOTICE' ? [{ value: 'priority,desc', label: 'Prioridade: maior primeiro' }, { value: 'priority,asc', label: 'Prioridade: menor primeiro' }] : []),
+                    ...(type === 'SERVICE' ? [{ value: 'amount,asc', label: 'Valor: menor primeiro' }, { value: 'amount,desc', label: 'Valor: maior primeiro' }] : []),
+                ]} /></div>
+                <PublicationList listParams={searchParams} page={results.data && input.success ? { ...results.data, content: results.data.content.map(item => ({ ...item, type, status: 'publicationStatus' in item ? item.publicationStatus : item.status, publishedAt: 'publishedAt' in item ? item.publishedAt ?? undefined : undefined })) } : undefined} pageIndex={pagination.pageIndex} pageSize={pagination.pageSize} view={view} onViewChange={changeView} isLoading={results.isLoading} isFetching={results.isFetching} error={!input.success ? 'Filtros inválidos. Confira os períodos selecionados.' : results.isError ? publicationReadError(results.error).message : undefined} onRetry={() => void results.refetch()} onPaginationChange={changePage} />
+            </>}
+            {type && !canRead && <p className="mt-4">Você não possui permissão para consultar esta lista.</p>}
         </section>
     </div>;
 }

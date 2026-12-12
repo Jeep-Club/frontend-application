@@ -11,13 +11,13 @@ export const adminPublicationSchema = z.object({
 export const adminEventSchema = adminPublicationSchema.omit({ status: true }).extend({
     publicationStatus: statusSchema,
     eventStatus: z.enum(['OPEN', 'IN_PROGRESS', 'FINISHED', 'CANCELLED']),
-    startsAt: publicationInstantSchema, endsAt: publicationInstantSchema.nullable(),
+    startsAt: publicationInstantSchema, endsAt: publicationInstantSchema.nullable(), location: z.string().nullable().optional(), participantLimit: z.number().int().positive().nullable().optional(),
 });
 const timestamps = { createdAt: publicationInstantSchema, updatedAt: publicationInstantSchema, publishedAt: publicationInstantSchema.nullable(), archivedAt: publicationInstantSchema.nullable() };
-export const adminNoticeSchema = adminPublicationSchema.extend(timestamps);
+export const adminNoticeSchema = adminPublicationSchema.extend({ ...timestamps, priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(), validFrom: publicationInstantSchema.nullable().optional(), validUntil: publicationInstantSchema.nullable().optional() });
 export const adminServiceSchema = adminNoticeSchema.extend({ sourceRequestId: publicationIdSchema, amount: z.number().positive(), contactPhone: z.string() });
-export const noticeUpdateSchema = z.object(publicationEditorialFields).partial().strict();
-export const eventUpdateSchema = noticeUpdateSchema.extend({ charges: eventChargesSchema.optional(), startsAt: publicationInstantSchema.optional(), endsAt: publicationInstantSchema.nullable().optional() });
+export const noticeUpdateSchema = z.object({ ...publicationEditorialFields, priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]), validFrom: publicationInstantSchema.nullable(), validUntil: publicationInstantSchema.nullable() }).partial().strict();
+export const eventUpdateSchema = z.object(publicationEditorialFields).partial().strict().extend({ location: z.string().trim().min(1).max(500).optional(), participantLimit: z.number().int().positive().nullable().optional(), charges: eventChargesSchema.optional(), startsAt: publicationInstantSchema.optional(), endsAt: publicationInstantSchema.nullable().optional() });
 export type AdminEvent = z.infer<typeof adminEventSchema>;
 export type AdminNotice = z.infer<typeof adminNoticeSchema>;
 export type AdminService = z.infer<typeof adminServiceSchema>;

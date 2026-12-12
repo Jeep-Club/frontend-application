@@ -28,6 +28,7 @@ import { parseDate } from "@internationalized/date";
 
 import toast from "react-hot-toast";
 import { EventChargeFields } from "./EventChargeFields";
+import { PublicationDateTimeField } from "./PublicationDateTimeField";
 import { invalidatePublicationAdministration } from "@/utils/publications/administration";
 
 function Fields({ initialType, publishEventImmediately, serverError, step, setStep }: { initialType?: PublicationFormData["type"]; publishEventImmediately: boolean; serverError?: unknown; step: "details" | "charges"; setStep: (step: "details" | "charges") => void }) {
@@ -59,7 +60,8 @@ function Fields({ initialType, publishEventImmediately, serverError, step, setSt
                 <div className="flex flex-col gap-4">
                 <InputRegister name="title" label="Título" maxLength={200} required />
                 <RichTextRegister name="content" label="Conteúdo" required />
-                {type === "EVENT" && <>
+                {type === "NOTICE" && <><SelectRegister name="priority" label="Prioridade"><option value="LOW">Baixa</option><option value="NORMAL">Normal</option><option value="HIGH">Alta</option><option value="URGENT">Urgente</option></SelectRegister><PublicationDateTimeField name="validFrom" label="Válido a partir de (opcional)" disabled={isSubmitting} /><PublicationDateTimeField name="validUntil" label="Válido até (opcional)" disabled={isSubmitting} /></>}
+                {type === "EVENT" && <><InputRegister name="location" label="Local" maxLength={500} required /><InputRegister name="participantLimit" label="Limite de participantes (informativo)" type="number" min="1" /><p className="text-xs text-secondary">O limite é informativo e não bloqueia inscrições.</p>
                     <div className="grid gap-5">
                         {(["startsAt", "endsAt"] as const).map(name => (
                             <Controller key={name} name={name} control={control} render={({ field, fieldState }) => {
@@ -116,7 +118,7 @@ function Fields({ initialType, publishEventImmediately, serverError, step, setSt
             </div>{type === "EVENT" && step === "charges" && <EventChargeFields disabled={isSubmitting} />}</fieldset></div>
             <div className="flex w-full shrink-0 flex-col-reverse gap-3 border-t border-input-border bg-background px-4 py-4 sm:flex-row md:px-6">
                 {type === "EVENT" && step === "charges" ? <Button disabled={isSubmitting} onClick={() => setStep('details')} className="flex-1 border border-input-border bg-button-secondary-bg text-button-secondary-text-hover hover:bg-button-secondary-bg-hover hover:text-button-secondary-text-hover focus-visible:text-button-secondary-text-hover">Voltar</Button> : <Button disabled={isSubmitting} onClick={setClose} className="flex-1 border bg-red-700 text-white border-red-700 hover:bg-red-800 hover:text-white hover:border-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:bg-red-800 focus-visible:text-white">Cancelar</Button>}
-            {type === "EVENT" && step === "details" ? <Button key="continue" disabled={isSubmitting} onClick={async () => { if (await trigger(['title', 'content', 'startsAt', 'endsAt', 'photos', 'primaryIndex'])) setStep('charges'); }} className="flex-1">Continuar para cobranças</Button> : <Button key="submit" type="submit" disabled={isSubmitting || !types.some((entry) => entry.type === type)} className="flex-1 bg-button-primary-bg text-button-primary-text hover:bg-button-primary-bg-hover hover:text-button-primary-text-hover focus-visible:text-button-primary-text-hover">
+            {type === "EVENT" && step === "details" ? <Button key="continue" disabled={isSubmitting} onClick={async () => { if (await trigger(['title', 'content', 'startsAt', 'endsAt', 'location', 'participantLimit', 'photos', 'primaryIndex'])) setStep('charges'); }} className="flex-1">Continuar para cobranças</Button> : <Button key="submit" type="submit" disabled={isSubmitting || !types.some((entry) => entry.type === type)} className="flex-1 bg-button-primary-bg text-button-primary-text hover:bg-button-primary-bg-hover hover:text-button-primary-text-hover focus-visible:text-button-primary-text-hover">
                 {isSubmitting ? "Salvando..." : type === "SERVICE" ? "Enviar para aprovação" : type === "EVENT" && publishEventImmediately && canPublishEvent ? "Divulgar evento" : "Salvar rascunho"}
             </Button>}
             </div>
@@ -176,10 +178,10 @@ export function CreatePublicationModal({ initialType, publishEventImmediately = 
             }
             const common = { title: data.title, content: data.content, images };
             const payload: CreatePublicationRequest = data.type === "EVENT"
-                ? { ...common, type: "EVENT", startsAt: new Date(data.startsAt).toISOString(), endsAt: data.endsAt ? new Date(data.endsAt).toISOString() : null, charges: parseEventChargeRows(data.charges ?? [], new Date(data.startsAt).toISOString()) }
+                ? { ...common, type: "EVENT", location: data.location.trim(), participantLimit: data.participantLimit ? Number(data.participantLimit) : null, startsAt: new Date(data.startsAt).toISOString(), endsAt: data.endsAt ? new Date(data.endsAt).toISOString() : null, charges: parseEventChargeRows(data.charges ?? [], new Date(data.startsAt).toISOString()) }
                 : data.type === "SERVICE"
                     ? { ...common, type: "SERVICE", amount: parseServiceAmount(data.amount), contactPhone: unMaskPhoneNumber(data.contactPhone) }
-                    : { ...common, type: "NOTICE" };
+                    : { ...common, type: "NOTICE", priority: data.priority, validFrom: data.validFrom ? new Date(data.validFrom).toISOString() : null, validUntil: data.validUntil ? new Date(data.validUntil).toISOString() : null };
             const created = await createPublicationAction(payload);
             if (data.type === 'EVENT' && data.charges?.some(charge => charge.mode === 'inline')) void invalidatePublicationAdministration(queryClient, 'EVENT', created.id, { inline: true });
             if (created.type !== "EVENT" || !publishEventImmediately) return { ...created, published: false };
@@ -239,7 +241,7 @@ export function CreatePublicationModal({ initialType, publishEventImmediately = 
             {createdResult ? <div role="status" className="space-y-4 p-6"><p>{createdResult.type === 'SERVICE' ? 'Solicitação' : 'Publicação'} salva com ID <strong>#{createdResult.id}</strong>. Guarde este ID para consultar depois.</p>
                 {createdResult.publishError && <p className="text-input-error-text">O rascunho foi salvo, mas a publicação falhou: {createdResult.publishError}. Não crie novamente; publique pelo detalhe.</p>}
                 {createdResult.type !== 'SERVICE' && hasPermission(permissions, 'PUBLICATIONS', createdResult.type === 'EVENT' ? 'EVENT_READ_ADMIN' : 'NOTICE_READ') && <Link onClick={setClose} className="block cursor-pointer font-bold text-j-blue-800 underline" href={`/admin/publications/${createdResult.type === 'EVENT' ? 'event' : 'notice'}/${createdResult.id}`}>Administrar publicação #{createdResult.id}</Link>}
-                <Button onClick={setClose}>Concluir</Button></div> : <Form<PublicationFormData> schema={publicationFormSchema} formOptions={{ defaultValues: { type: types.some((entry) => entry.type === initialType) ? initialType! : types[0].type, title: "", content: "", photos: [], charges: [], primaryIndex: "0", startsAt: "", endsAt: "", amount: "", contactPhone: "" } }} onSubmit={async (data) => { if (data.type === "EVENT" && step !== "charges") { setStep("charges"); return; } try { await mutation.mutateAsync(data); } catch { /* A mensagem é apresentada pelo onError. */ } }} onError={() => toast.error("Confira os campos destacados.")} className="min-h-0 flex-1 gap-0 overflow-hidden">
+                <Button onClick={setClose}>Concluir</Button></div> : <Form<PublicationFormData> schema={publicationFormSchema} formOptions={{ defaultValues: { type: types.some((entry) => entry.type === initialType) ? initialType! : types[0].type, title: "", content: "", photos: [], charges: [], primaryIndex: "0", startsAt: "", endsAt: "", location: "", participantLimit: "", priority: "NORMAL", validFrom: "", validUntil: "", amount: "", contactPhone: "" } }} onSubmit={async (data) => { if (data.type === "EVENT" && step !== "charges") { setStep("charges"); return; } try { await mutation.mutateAsync(data); } catch { /* A mensagem é apresentada pelo onError. */ } }} onError={() => toast.error("Confira os campos destacados.")} className="min-h-0 flex-1 gap-0 overflow-hidden">
                 {mutation.isError && <p role="alert" className="text-input-error-text">{getActionFailure(mutation.error)?.message ?? mutation.error.message}</p>}
                 <Fields initialType={initialType} publishEventImmediately={publishEventImmediately} serverError={mutation.error} step={step} setStep={setStep} />
             </Form>}

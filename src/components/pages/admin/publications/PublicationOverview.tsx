@@ -72,7 +72,7 @@ export function PublicationOverview() {
     const canAdmin = (type: PublicationFeedItem['type']) => hasPermission(permissions, 'PUBLICATIONS', categories.find(category => category.type === type)!.permission);
 
     return <div className="relative mt-5 space-y-8">
-        <p className="text-sm text-secondary">A visão geral mostra publicações publicadas no feed. Rascunhos e outros estados de eventos estão na administração de eventos.</p>
+        <p className="text-sm text-secondary">A visão geral mostra publicações publicadas no feed. Rascunhos e outros estados estão nas abas administrativas de cada categoria.</p>
         <>
             <section aria-label="Indicadores de publicações" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[{ label: 'Publicações publicadas', query: feed, href: '/feed' }, ...categories.map((category, i) => ({ label: `${category.label} publicados`, query: categoryQueries[i], href: hasPermission(permissions, 'PUBLICATIONS', category.permission) ? `/admin/publications/${category.route}` : undefined }))].map(({ label, query, href }) => <div key={label} className="rounded-xl border border-input-border bg-background-secondary p-4">
@@ -84,11 +84,11 @@ export function PublicationOverview() {
             <section aria-label="Publicações por categoria" className="grid gap-4 lg:grid-cols-2">
                 {categories.map((category, index) => {
                     const query = categoryQueries[index];
-                    return <section key={category.type} className={`min-w-0 rounded-xl border border-input-border p-4 ${category.type === 'EVENT' ? 'lg:row-span-2' : ''}`}>
+                    return <section key={category.type} className={`min-w-0 rounded-xl border border-input-border p-4 ${category.type === 'EVENT' ? 'lg:row-span-2 lg:self-start' : ''}`}>
                         <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-primary">{category.type === 'EVENT' ? 'Evento publicado mais recente' : `${category.label} publicados recentes`}</h3>{hasPermission(permissions, 'PUBLICATIONS', category.permission) && <Link className="cursor-pointer text-sm font-bold text-primary underline" href={`/admin/publications/${category.route}`}>Ver todos</Link>}</div>
                         {query.isLoading ? <div role="status" aria-label={`Carregando ${category.label}`} className="mt-3 h-32 animate-pulse rounded-lg bg-j-gray-100" /> : query.isError ? <div role="alert" className="mt-3 text-sm">{publicationReadError(query.error).message} <button type="button" className="cursor-pointer underline" onClick={() => void query.refetch()}>Tentar novamente</button></div> : !query.data?.content.length ? <p className="mt-3 text-sm text-secondary">Nenhuma publicação nesta categoria.</p> : <div className="mt-3 space-y-3">{query.data.content.map(item => <article key={item.id} className={category.type === 'EVENT' ? 'space-y-3' : 'flex min-w-0 gap-3'}>
                             <ImagePreview item={item} className={category.type === 'EVENT' ? 'aspect-video w-full' : 'h-20 w-24 shrink-0'} />
-                            <div className="min-w-0 space-y-1"><p className="text-xs font-semibold text-secondary">{category.singular} · Publicado</p><h4 className="line-clamp-2 font-bold text-primary"><PublicationLink item={item} canAdmin={canAdmin(item.type)} /></h4><p className="line-clamp-2 text-sm text-secondary">{publicationPlainText(item.content)}</p><p className="text-xs text-secondary">{item.type === 'EVENT' ? `${feedDate(item.details.startsAt)} · ${states[item.details.status]}` : feedDate(item.publishedAt)}</p><OverviewActions item={item} canAdmin={canAdmin(item.type)} /></div>
+                            <div className="flex min-w-0 flex-1 items-start gap-2"><div className="min-w-0 flex-1 space-y-1"><p className="text-xs font-semibold text-secondary">{category.singular} · Publicado</p><h4 className="line-clamp-2 font-bold text-primary"><PublicationLink item={item} canAdmin={canAdmin(item.type)} /></h4><p className="line-clamp-2 text-sm text-secondary">{publicationPlainText(item.content)}</p><p className="text-xs text-secondary">{item.type === 'EVENT' ? `${feedDate(item.details.startsAt)} · ${states[item.details.status]}` : feedDate(item.publishedAt)}</p></div><div className="shrink-0"><OverviewActions item={item} canAdmin={canAdmin(item.type)} /></div></div>
                         </article>)}</div>}
                     </section>;
                 })}

@@ -9,9 +9,10 @@ export interface TablePaginationProps {
     showCount?: boolean;
     itemLabel?: string;
     className?: string;
+    renderPageSize?: (options: number[], disabled: boolean) => React.ReactNode;
 }
 
-export function TablePagination({ showPageSize = true, showCount = true, className }: TablePaginationProps) {
+export function TablePagination({ showPageSize = true, showCount = true, className, renderPageSize }: TablePaginationProps) {
     const { table, pagination, isLoading, isFetching } = useTableContext();
     if (!pagination) return null;
 
@@ -37,7 +38,7 @@ export function TablePagination({ showPageSize = true, showCount = true, classNa
                 <button type="button" className={buttonClass} onClick={() => table.previousPage()} disabled={disabled || !table.getCanPreviousPage()} aria-label="Página anterior">
                     <ChevronLeft size={16} aria-hidden="true" />
                 </button>
-                <span className="min-w-[72px] text-center text-sm tabular-nums text-j-gray-600" aria-label={`Página ${currentPage} de ${totalPages}`}>
+                <span role="status" className="min-w-[72px] text-center text-sm tabular-nums text-j-gray-600" aria-label={`Página ${currentPage} de ${totalPages}`}>
                     {currentPage} / {totalPages}
                 </span>
                 <button type="button" className={buttonClass} onClick={() => table.nextPage()} disabled={disabled || !table.getCanNextPage()} aria-label="Próxima página">
@@ -47,7 +48,7 @@ export function TablePagination({ showPageSize = true, showCount = true, classNa
                     <ChevronsRight size={16} aria-hidden="true" />
                 </button>
             </div>
-            {showPageSize && <select
+            {showPageSize && renderPageSize ? <div className="col-start-1 row-start-3 w-40 justify-self-center sm:col-start-2 sm:row-start-1 sm:justify-self-end lg:col-start-3">{renderPageSize(pageSizeOptions, disabled)}</div> : showPageSize && <select
                 value={pagination.pageSize}
                 onChange={(event) => table.setPageSize(Number(event.target.value))}
                 disabled={disabled}

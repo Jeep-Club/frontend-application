@@ -2,8 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function openAction(page: Page, label: string) {
-    await page.getByRole('button', { name: /^Ações:/ }).click();
-    await page.getByRole('menuitem', { name: label, exact: true }).click();
+    await page.getByRole('group', { name: /^Ações de / }).getByRole('button', { name: label, exact: true }).click();
 }
 
 
@@ -18,12 +17,7 @@ test('central usa página real, mantém URL e consulta aviso por ID', async ({ p
     await expect(page).toHaveURL(/page=1/);
     await page.getByRole('button', { name: 'Avisos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Avisos', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Pesquisar por título ou ID' })).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText('Informe um ID positivo válido.')).toBeVisible();
-    await page.getByRole('textbox', { name: 'Pesquisar por título ou ID' }).fill('8');
-    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Aviso administrativo' })).toBeVisible();
+    await page.getByRole('link', { name: 'Aviso administrativo' }).click();
     await page.reload();
     await expect(page.getByText('Estado editorial: Rascunho')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -41,7 +35,7 @@ test('edição editorial omite agenda e preserva galeria; Escape devolve foco', 
     await openAction(page, 'Editar');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Ações:/ })).toBeFocused();
+    await expect(page.getByRole('group', { name: /^Ações de / }).getByRole('button', { name: 'Editar', exact: true })).toBeFocused();
 });
 
 test('galeria retida reordena e muda capa sem upload', async ({ page, api }) => {
@@ -122,9 +116,8 @@ test('aviso publica, arquiva e exclui; pending impede fechar ou repetir', async 
     await expect(page.getByRole('dialog')).toContainText('arquivamento é terminal');
     await page.getByRole('dialog').getByRole('button', { name: 'Arquivar', exact: true }).click();
     await expect(page.getByText('Estado editorial: Arquivado')).toBeVisible();
-    await page.getByRole('button', { name: /^Ações:/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Editar' })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByRole('group', { name: /^Ações de / }).getByRole('button', { name: 'Editar' })).toHaveCount(0);
+    await openAction(page, 'Excluir');
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/publications\/notice$/);
     expect(api.calls.filter(call => call.method === 'POST' && call.url.pathname.endsWith('/publish'))).toHaveLength(1);
@@ -140,9 +133,8 @@ test('DRAFT operacional encerra sem arquivar e serviço só oferece exclusão', 
     await expect(page.getByText('Estado editorial: Rascunho')).toBeVisible();
     await page.goto('/admin/publications/service/9');
     await expect(page.getByText('Solicitação de origem', { exact: true }).locator('..')).toContainText('#80');
-    await page.getByRole('button', { name: /^Ações:/ }).click();
-    await expect(page.getByRole('menuitem', { name: /Editar|Publicar|Arquivar/ })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByRole('group', { name: /^Ações de / }).getByRole('button', { name: /Editar|Publicar|Arquivar/ })).toHaveCount(0);
+    await openAction(page, 'Excluir');
     await expect(page.getByRole('dialog')).toContainText('Serviços mantêm pedidos e propostas');
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/publications\/service$/);
@@ -156,7 +148,7 @@ test('dashboard bloqueia agenda por inscrição cancelada; erro regional preserv
     await expect(page.getByText(/Agenda e cobranças bloqueadas:/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Configurar associação' })).toBeDisabled();
     await openAction(page, 'Editar');
-    await expect(page.getByRole('dialog').getByLabel('Início', { exact: true })).toBeDisabled();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Abrir calendário: Início' })).toBeDisabled();
     await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Título', exact: true })).toBeEnabled();
     await page.keyboard.press('Escape');
     api.dashboardStatus = 500;
@@ -169,7 +161,7 @@ test('leitura e criação isoladas não liberam rotas ou chamadas alheias', asyn
     await api.grant(['NOTICE_READ']);
     await page.goto('/admin/publications/notice/8');
     await expect(page.getByRole('heading', { name: 'Aviso administrativo' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Ações:/ })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: /^Ações de / })).toHaveCount(0);
     expect(api.calls.some(call => call.url.pathname.startsWith('/admin/events'))).toBe(false);
     await api.grant(['EVENT_CREATE']);
     await page.goto('/admin/publications/event');
@@ -186,13 +178,13 @@ test('criação de aviso mantém ID para criador sem READ e upload real isolado'
     await api.grant(['NOTICE_CREATE']);
     await page.goto('/admin/publications/notice');
     await page.getByRole('button', { name: 'Criar publicação', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Criar aviso', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Divulgar aviso', exact: true });
     await dialog.getByRole('textbox', { name: 'Título', exact: true }).fill('Novo aviso');
     await dialog.getByRole('textbox', { name: /^Conteúdo/ }).fill('Conteúdo do cadastro.');
     await dialog.locator('input[type=file]').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
     await page.getByRole('button', { name: 'Usar foto', exact: true }).click();
     await expect(dialog.getByText('Capa do aviso', { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Criar rascunho', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
     await expect(dialog).toContainText('salva com ID');
     await expect(dialog.getByRole('link', { name: /Administrar publicação/ })).toHaveCount(0);
     expect(api.created).toBe(1);
@@ -222,7 +214,10 @@ test('remoção do término envia null e preserva início intocado', async ({ pa
     api.event.endsAt = '2099-11-15T13:00:00Z';
     await page.goto('/admin/publications/event/7');
     await openAction(page, 'Editar');
-    await page.getByRole('dialog').getByLabel('Término (opcional)', { exact: true }).fill('');
+    await page.getByRole('dialog').getByRole('button', { name: 'Abrir calendário: Término (opcional)' }).click();
+    await page.getByRole('button', { name: 'Limpar', exact: true }).click();
+    if ((page.viewportSize()?.width ?? 0) <= 640) await page.getByRole('button', { name: 'Concluir', exact: true }).click();
+    else await page.keyboard.press('Escape');
     await page.getByRole('dialog').getByRole('button', { name: 'Salvar alterações' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(api.calls.find(call => call.method === 'PATCH')!.body).toEqual({ endsAt: null });
@@ -414,7 +409,12 @@ test('detalhes organizam conteúdo e informações em desktop e celular', async 
             const galleryBounds = (await gallery.boundingBox())!;
             if (width >= 1024) expect(infoBounds.x).toBeGreaterThan(galleryBounds.x + galleryBounds.width - 1);
             else expect(infoBounds.y + infoBounds.height).toBeLessThanOrEqual(galleryBounds.y);
-            await expect(page.getByRole('button', { name: /^Ações:/ })).toBeVisible();
+            const actions = page.getByRole('group', { name: /^Ações de / });
+            await expect(actions.getByRole('button', { name: 'Excluir', exact: true })).toBeVisible();
+            if (route !== 'service/9') {
+                await expect(actions.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+                await expect(actions.getByRole('button', { name: 'Publicar', exact: true })).toBeVisible();
+            }
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
             if (route === 'event/7') await page.screenshot({ path: testInfo.outputPath(`detalhe-${width}.png`), animations: 'disabled' });
         }

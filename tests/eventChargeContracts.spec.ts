@@ -25,7 +25,7 @@ it('catálogo permite CREATE sem READ e preserva página; regras exigem READ', a
     expect(actionFetchWrapper).toHaveBeenCalledTimes(1);
 });
 it('cria evento com charges e rejeita cutoff depois do início', () => {
-    const event = { type: 'EVENT', title: 'Evento', content: 'Texto', startsAt: '2099-11-15T11:00:00Z', endsAt: null, images: [{ storageKey: 'images/2026/10/30/550e8400-e29b-41d4-a716-446655440000.jpg', position: 0, primary: true }], charges: [{ name: 'A', amount: 15, billingRequired: true, requiredForParticipation: false }] };
+    const event = { type: 'EVENT', title: 'Evento', content: 'Texto', location: 'Sede', startsAt: '2099-11-15T11:00:00Z', endsAt: null, images: [{ storageKey: 'images/2026/10/30/550e8400-e29b-41d4-a716-446655440000.jpg', position: 0, primary: true }], charges: [{ name: 'A', amount: 15, billingRequired: true, requiredForParticipation: false }] };
     expect(createPublicationSchema.parse(event)).toHaveProperty('charges', event.charges);
     expect(createPublicationSchema.safeParse({ ...event, charges: [{ chargeDefinitionId: 1, participationCutoff: '2099-11-16T11:00:00Z' }] }).success).toBe(false);
 });

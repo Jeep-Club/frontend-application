@@ -26,7 +26,7 @@ export function EventAdminDetails({ id }: { id: number }) {
     const knownLocked = !!(canDashboard && !dashboard.isError && dashboard.data && (dashboard.data.registrations.length || dashboard.data.financial.length));
     const data = !event.isError && canRead ? event.data : undefined;
     return <div className="flex min-w-0 flex-col gap-5 p-3 md:p-4">
-        <PublicationDetailHeader type="Evento" id={data?.id} status={data?.publicationStatus} eventStatus={data?.eventStatus} title={data?.title ?? 'Administrar evento'} actions={data && <PublicationActionMenu publication={{ ...data, type: 'EVENT', status: data.publicationStatus }} complete returnHref={back} agendaLocked={knownLocked} />} breadcrumbs={[{ label: 'Home', href: '/feed' }, { label: 'Gestão Administrativa', href: '/admin' }, { label: 'Publicações', href: '/admin/publications' }, { label: 'Eventos', href: back }, { label: data?.title ?? (event.isLoading ? 'Carregando...' : 'Evento indisponível') }]} />
+        <PublicationDetailHeader type="Evento" id={data?.id} status={data?.publicationStatus} eventStatus={data?.eventStatus} title={data?.title ?? 'Administrar evento'} actions={data && <PublicationActionMenu publication={{ ...data, type: 'EVENT', status: data.publicationStatus }} complete inline returnHref={back} agendaLocked={knownLocked} />} breadcrumbs={[{ label: 'Home', href: '/feed' }, { label: 'Gestão Administrativa', href: '/admin' }, { label: 'Publicações', href: '/admin/publications' }, { label: 'Eventos', href: back }, { label: data?.title ?? (event.isLoading ? 'Carregando...' : 'Evento indisponível') }]} />
         <Link className="w-fit cursor-pointer rounded-sm text-secondary underline hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-input-border-focus" href={back}>Voltar aos eventos</Link>
         {!canRead && <p role="alert">Você não possui permissão para consultar eventos.</p>}
         {event.isLoading && <p role="status">Carregando evento...</p>}
@@ -34,6 +34,7 @@ export function EventAdminDetails({ id }: { id: number }) {
         {data && <PublicationDetailLayout title={data.title} images={data.images} content={data.content} busy={event.isFetching} information={<><PublicationDetailField label="Início">{new Date(data.startsAt).toLocaleString('pt-BR')}</PublicationDetailField>
                 <PublicationDetailField label="Término">{data.endsAt ? new Date(data.endsAt).toLocaleString('pt-BR') : 'Não informado'}</PublicationDetailField>
                 <PublicationDetailField label="Fuso horário">Horários no fuso do navegador.</PublicationDetailField>
+                <PublicationDetailField label="Local">{data.location ?? "Não informado"}</PublicationDetailField><PublicationDetailField label="Limite informativo de participantes">{data.participantLimit ?? "Não informado"}</PublicationDetailField>
                 <PublicationDetailField label="Autor">#{data.authorUserId}</PublicationDetailField></>}>
             <section aria-label="Regras atuais" className="min-w-0 space-y-3 rounded-xl border border-input-border bg-background p-4 md:p-5"><h3 className="text-lg font-bold">Regras atuais</h3>
                 {charges.isLoading && <p role="status">Carregando regras...</p>}

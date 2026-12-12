@@ -78,7 +78,7 @@ function PublicationImage({ item, view }: { item: PublicationListItem; view: 'li
 /** Uma página real da API, em lista compacta ou grade, sem filtrar resultados incompletos. */
 export function PublicationList({ page, pageIndex, pageSize, onPaginationChange, isLoading = false, isFetching = false, error, onRetry, canManage = true, canViewFeed = false, view = 'list', onViewChange, ordering, emptyDescription, listParams }: PublicationListProps) {
     return (
-        <section aria-label="Resultados de publicações" className="mt-5 border-t border-j-gray-200 pt-4" aria-busy={isLoading || isFetching}>
+        <section id="publication-status-results" aria-label="Resultados de publicações" className="mt-5 border-t border-j-gray-200 pt-4" aria-busy={isLoading || isFetching}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div><h3 className="font-bold text-j-blue-800">Publicações</h3>{page && !error && <p className="text-sm text-j-gray-600">{page.totalElements.toLocaleString('pt-BR')} resultados</p>}</div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -118,7 +118,7 @@ export function PublicationList({ page, pageIndex, pageSize, onPaginationChange,
                 </div>
             )}
             <div className="mt-4 border-t border-j-gray-200">
-                <ListPagination itemLabel="publicações" isFetching={isLoading || isFetching || !!error} pagination={{ pageIndex: page?.number ?? pageIndex, pageSize, pageCount: page?.totalPages ?? 0, rowCount: page?.totalElements, pageSizeOptions: PUBLICATION_PAGE_SIZES, onChange: onPaginationChange }} />
+                <ListPagination globalSelect itemLabel="publicações" isFetching={isLoading || isFetching || !!error} pagination={{ pageIndex: page?.number ?? pageIndex, pageSize, pageCount: page?.totalPages ?? 0, rowCount: page?.totalElements, pageSizeOptions: PUBLICATION_PAGE_SIZES, onChange: onPaginationChange }} />
             </div>
         </section>
     );

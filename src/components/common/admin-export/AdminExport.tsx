@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+import toast from "react-hot-toast";
 
 import { twMerge } from "tailwind-merge";
 
@@ -29,15 +30,13 @@ export function AdminExport({
 }) {
     const [format, setFormat] = useState<AdminExportFormat>(formats[0] ?? "CSV");
     const [pending, setPending] = useState(false);
-    const [message, setMessage] = useState("");
-    const [failed, setFailed] = useState(false);
+    const pendingRef = useRef(false);
     const formatId = useId();
 
     async function exportFile(format: AdminExportFormat) {
-        if (pending || disabled || !formats.includes(format)) return;
+        if (pendingRef.current || disabled || !formats.includes(format)) return;
+        pendingRef.current = true;
         setPending(true);
-        setMessage("");
-        setFailed(false);
         try {
             const file = await onExport(format);
             if (file) {
@@ -51,11 +50,11 @@ export function AdminExport({
                 link.remove();
                 window.setTimeout(() => URL.revokeObjectURL(url), 1000);
             }
-            setMessage(`Arquivo ${dropdown && format === "CSV" ? "de planilha CSV" : format} gerado e download iniciado.`);
+            toast.success(`Arquivo ${dropdown && format === "CSV" ? "de planilha CSV" : format} gerado e download iniciado.`, { id: `admin-export-${formatId}` });
         } catch (error) {
-            setFailed(true);
-            setMessage(error instanceof Error ? error.message : "Não foi possível gerar o arquivo. Tente novamente.");
+            toast.error(error instanceof Error ? error.message : "Não foi possível gerar o arquivo. Tente novamente.", { id: `admin-export-${formatId}` });
         } finally {
+            pendingRef.current = false;
             setPending(false);
         }
     }
@@ -86,8 +85,5 @@ export function AdminExport({
             {pending ? <><LoaderCircle size={16} className="animate-spin" aria-hidden="true" />Gerando...</> : <><Download size={16} aria-hidden="true" />{label} {format}</>}
         </button>
         </>}
-        {message && <p role={failed ? "alert" : "status"} aria-live={failed ? "assertive" : "polite"} className={`min-w-0 basis-full break-words text-xs ${failed ? "text-j-red-600" : "text-j-green-700"}`}>{message}{failed && <span className="ml-1">Selecione o formato e tente novamente.</span>}</p>}
-
-
     </div>;
 }

@@ -1,28 +1,20 @@
 import { test, expect } from './fixtures';
 
-for (const [type, route, title] of [['NOTICE', 'notice', 'Aviso publicado'], ['SERVICE', 'service', 'Serviço publicado']] as const) {
-    test(`${route} lista publicações do feed e mantém consulta por ID`, async ({ page, api }) => {
-        const shared = { authorUserId: 7, content: '<p>Conteúdo sintético.</p>', primaryImage: null, publishedAt: '2026-10-30T12:00:00Z', likeCount: 0, commentCount: 0, likedByMe: false };
-        api.feedItems = [
-            { ...shared, id: 13, type: 'NOTICE', title: 'Aviso publicado', details: {} },
-            { ...shared, id: 12, type: 'SERVICE', title: 'Serviço publicado', details: { amount: 150, contactPhone: '12999999999' } },
-        ];
+for (const [route, resource, title] of [['notice', 'notices', 'Aviso administrativo'], ['service', 'services', 'Serviço administrativo']] as const) {
+    test(`${route} lista registros administrativos`, async ({ page, api }) => {
         await page.goto(`/admin/publications/${route}`);
-        await expect(page.getByRole('heading', { name: title })).toBeVisible();
-        const link = page.getByRole('link', { name: type === 'NOTICE' ? 'Administrar aviso' : 'Administrar serviço' });
-        await expect(link).toHaveAttribute('href', new RegExp(`/admin/publications/${route}/`));
-        await expect(page.getByLabel('Pesquisar por título ou ID')).toBeVisible();
-        expect(api.calls.some(call => call.url.pathname === '/publications/feed' && call.url.searchParams.get('type') === type)).toBe(true);
+        await expect(page.getByRole('link', { name: title })).toBeVisible();
+        await expect(page.getByLabel('Pesquisar publicações')).toBeVisible();
+        expect(api.calls.some(call => call.url.pathname === `/admin/${resource}`)).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
 }
 
-test('consulta publicações sem a antiga permissão de feed e mantém pesquisa por ID', async ({ page, api }) => {
+test('consulta avisos sem permissão de feed', async ({ page, api }) => {
     await api.grant(['NOTICE_READ']);
     await page.goto('/admin/publications/notice');
-    await expect(page.getByText('Nenhuma publicação encontrada')).toBeVisible();
-    await expect(page.getByLabel('Pesquisar por título ou ID')).toBeVisible();
-    expect(api.calls.some(call => call.url.pathname === '/publications/feed')).toBe(true);
+    await expect(page.getByRole('link', { name: 'Aviso administrativo' })).toBeVisible();
+    expect(api.calls.some(call => call.url.pathname === '/admin/notices')).toBe(true);
 });
 
 test('abas mantêm contraste ao passar o mouse no tema escuro', async ({ page }) => {

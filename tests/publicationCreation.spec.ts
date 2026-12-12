@@ -7,8 +7,8 @@ import { pendingServiceRequestSchema } from "@/schemas/publications/admin";
 jest.mock("@/services/fetchWrapper/actionFetchWrapper", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("@/utils/permission/actionPermissions", () => ({ haveActionPermission: jest.fn() }));
 const base = { title: "Publicação", content: "Conteúdo", images: [{ storageKey: "images/2026/10/30/550e8400-e29b-41d4-a716-446655440000.jpg", position: 0, primary: true }] };
-const event = { ...base, type: "EVENT" as const, startsAt: "2099-11-15T11:00:00Z", endsAt: null };
-const eventForm = { type: "EVENT", title: "Evento", content: "Conteúdo", photos: [new File(["image"], "event.png", { type: "image/png" })], primaryIndex: "0", startsAt: "2099-11-15T11:00", endsAt: "", amount: "", chargeName: "Entrada", chargeDescription: "", contactPhone: "" };
+const event = { ...base, type: "EVENT" as const, location: "Sede", startsAt: "2099-11-15T11:00:00Z", endsAt: null };
+const eventForm = { type: "EVENT", title: "Evento", content: "Conteúdo", photos: [new File(["image"], "event.png", { type: "image/png" })], primaryIndex: "0", location: "Sede", participantLimit: "", priority: "NORMAL", validFrom: "", validUntil: "", startsAt: "2099-11-15T11:00", endsAt: "", amount: "", chargeName: "Entrada", chargeDescription: "", contactPhone: "" };
 
 describe("Criação de publicações", () => {
     beforeEach(() => { jest.resetAllMocks(); });

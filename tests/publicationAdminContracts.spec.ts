@@ -1,10 +1,18 @@
 import { adminEventSchema, adminNoticeSchema, adminServiceSchema, eventUpdateSchema } from '@/schemas/publications/admin';
-import { publicationGallerySchema } from '@/schemas/publications/create';
+import { createPublicationSchema, publicationGallerySchema } from '@/schemas/publications/create';
 
 const images = [{ storageKey: 'images/2026/10/30/550e8400-e29b-41d4-a716-446655440000.jpg', position: 0, primary: true }];
 const base = { id: 1, authorUserId: 7, title: 'Título', content: 'Conteúdo', images };
 const dates = { createdAt: '2026-10-30T12:00:00Z', updatedAt: '2026-10-30T12:00:00Z', publishedAt: null, archivedAt: null };
 describe('Contratos administrativos específicos', () => {
+    it('exige local na criação de evento', () => {
+        const event = { ...base, type: 'EVENT', startsAt: '2099-10-30T12:00:00Z', endsAt: null };
+        expect(createPublicationSchema.safeParse(event).success).toBe(false);
+        expect(createPublicationSchema.safeParse({ ...event, location: 'Sede' }).success).toBe(true);
+    });
+    it('rejeita validade invertida na criação de aviso', () => {
+        expect(createPublicationSchema.safeParse({ ...base, type: 'NOTICE', validFrom: '2099-11-16T00:00:00Z', validUntil: '2099-11-15T00:00:00Z' }).success).toBe(false);
+    });
     it('preserva os campos próprios de cada tipo', () => {
         expect(adminEventSchema.parse({ ...base, publicationStatus: 'DRAFT', eventStatus: 'OPEN', startsAt: dates.createdAt, endsAt: null }).startsAt).toBe(dates.createdAt);
         expect(adminNoticeSchema.parse({ ...base, ...dates, status: 'ARCHIVED' }).status).toBe('ARCHIVED');

@@ -16,8 +16,8 @@ function initialState() {
         service: { ...common, ...dates, id: 9, title: 'Serviço administrativo', sourceRequestId: 80, amount: 150, contactPhone: '12999999999', status: 'PUBLISHED' },
         rules: [{ eventId: 7, chargeDefinitionId: 4, requiredForParticipation: false, participationCutoff: '2099-11-15T11:00:00Z', financialDueDate: null as string | null }],
         calls: [] as { method: string; url: URL; body: Record<string, unknown> }[],
-        patchStatus: 200, dashboardStatus: 200, publishStatus: 200, holdWrites: false, release: () => {}, missing: false, locked: false,
-        deletedService: false, deletedNotice: false, deletedEvent: false, created: 0,
+        patchStatus: 200, dashboardStatus: 200, publishStatus: 200, exportStatus: 200, holdWrites: false, release: () => {}, missing: false, locked: false,
+        deletedService: false, deletedNotice: false, deletedEvent: false, created: 0, listCount: 1,
         feedItems: [] as { id: number; type: 'EVENT' | 'NOTICE' | 'SERVICE'; title: string; content: string; authorUserId: number; primaryImage: { storageKey: string; position: number; primary: boolean } | null; publishedAt: string; likeCount: number; commentCount: number; likedByMe: boolean; details: Record<string, unknown> }[],
         feedFailure: '' as string,
     };
@@ -45,6 +45,11 @@ export const test = base.extend<{ api: Api }>({
             const json = (data: unknown, status = 200) => { response.writeHead(status, { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' }); response.end(JSON.stringify(data)); };
             const fail = (status: number, code = 'EVENT_CHARGE_CONFIGURATION_LOCKED') => json({ status, code, detail: 'Condição sintética: releia os dados antes de decidir.' }, status);
             const paged = (content: unknown[], total = content.length) => { const number = Number(url.searchParams.get('page') ?? 0); const size = Number(url.searchParams.get('size') ?? 12); return { content, number, size, totalElements: total, totalPages: Math.ceil(total / size), numberOfElements: content.length, empty: !content.length, first: number === 0, last: (number + 1) * size >= total }; };
+            if (/^\/admin\/(events|notices|services)\/export$/.test(url.pathname)) {
+                if (state.exportStatus !== 200) return fail(state.exportStatus);
+                response.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="publicacoes.csv"' });
+                return response.end('titulo\nAviso de teste\n');
+            }
             if (url.pathname === '/media/images') { if (method === 'POST') return json({ storageKey }, 201); response.writeHead(200, { 'Content-Type': 'image/png' }); return response.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')); }
             if (url.pathname === '/admin/events/charge-catalog') return json(paged([{ id: Number(url.searchParams.get('page')) ? 5 : 4, name: 'Definição elegível', description: null, defaultAmount: 50, required: false, paymentAcceptancePolicy: 'AFTER_DUE_DATE' }], 24));
             if (url.pathname === '/admin/events/7/charges') return json(state.rules);
@@ -52,7 +57,16 @@ export const test = base.extend<{ api: Api }>({
                 if (state.dashboardStatus !== 200) return fail(state.dashboardStatus);
                 return json({ registrations: state.locked ? [{ id: 11, eventId: 7, userId: 7, status: 'CANCELLED', allocations: [], createdAt: instant, confirmedAt: null, cancelledAt: instant, unallocatedDependentIds: [] }] : [], dependents: 0, guestsPending: 0, guestsApproved: 0, totalPeople: 0, vehicles: 0, totalCapacity: 0, availableSeats: 0, unpaidCharges: 0, pendingValidation: 0, postCutoffPending: 0, financial: [], guestsStandby: 0, guestsAllocated: 0, guestsCancelled: 0 });
             }
-            if (url.pathname === '/admin/events' && method === 'GET') return json(paged(state.deletedEvent ? [] : [state.event], state.deletedEvent ? 0 : 25));
+            if (['/admin/events', '/admin/notices', '/admin/services'].includes(url.pathname) && method === 'GET') {
+                const resource = url.pathname.split('/').at(-1);
+                const item = resource === 'events' ? state.event : resource === 'notices' ? state.notice : state.service;
+                const deleted = resource === 'events' ? state.deletedEvent : resource === 'notices' ? state.deletedNotice : state.deletedService;
+                const q = url.searchParams.get('q')?.toLowerCase();
+                const status = 'publicationStatus' in item ? item.publicationStatus : item.status;
+                const matches = !deleted && (!q || item.title.toLowerCase().includes(q) || resource !== 'events' && item.content.toLowerCase().includes(q)) && (!url.searchParams.has('status') || url.searchParams.get('status') === status);
+                const items = matches ? Array.from({ length: state.listCount }, (_, index) => ({ ...item, id: item.id + index, title: index ? `${item.title} ${index + 1}` : item.title })) : [];
+                return json(paged(items, matches ? (resource === 'events' ? 25 : state.listCount) : 0));
+            }
             if (['/admin/events', '/admin/notices'].includes(url.pathname) && method === 'POST') { state.created++; const target = url.pathname.endsWith('events') ? state.event : state.notice; Object.assign(target, body); return json(target, 201); }
             const match = /^\/admin\/(events|notices|services)\/(\d+)(?:\/(publish|archive|cancel|finish))?$/.exec(url.pathname);
             if (match) {
